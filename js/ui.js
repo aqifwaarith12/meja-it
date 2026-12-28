@@ -1,0 +1,171 @@
+/* Antara muka: susun atur, tiket, klik dan simpanan. */
+(function () {
+  'use strict';
+  const IT = window.IT, Sim = IT.Sim, V = IT.V, esc = IT.esc, tag = IT.tag, Snd = IT.Sound, $ = s => document.querySelector(s);
+  const KEY = 'meja-it-v1', NAV = [['pejabat', 'Pejabat'], ['peranti', 'Peranti'], ['akaun', 'Akaun'], ['rangkaian', 'Rangkaian'], ['pelayan', 'Pelayan'], ['storan', 'Storan'], ['telefon', 'Telefon'], ['emel', 'E-mel'], ['bangunan', 'Bangunan'], ['keselamatan', 'Keselamatan'], ['stor', 'Stor'], ['terminal', 'Terminal'], ['manual', 'Manual']];
+  const ui = { screen: 'mula', view: 'pejabat', st: {}, tid: null, side: 'konsol', speed: 1, diff: 'biasa', toasts: [], hist: [], hi: 0 };
+  const view = () => ui.st[ui.view] = ui.st[ui.view] || {};
+  const PRI = ['', 'Kritikal', 'Tinggi', 'Sederhana', 'Rendah'];
+
+  /* ---- Tampal perubahan HTML tanpa membuang fokus, input atau tatal ---- */
+  function morph(a, b) {
+    const x = [...a.childNodes], y = [...b.childNodes];
+    y.forEach((n, i) => {
+      const o = x[i];
+      if (!o) return a.appendChild(n);
+      if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) return a.replaceChild(n, o);
+      if (o.nodeType === 3) { if (o.data !== n.data) o.data = n.data; return; }
+      if (o.nodeType !== 1) return;
+      [...o.attributes].forEach(t => { if (!n.hasAttribute(t.name) && !(o.nodeName === 'DETAILS' && t.name === 'open')) o.removeAttribute(t.name); });
+      const moved = o.getAttribute('data-v') !== n.getAttribute('data-v') || o.getAttribute('data-a') !== n.getAttribute('data-a');
+      [...n.attributes].forEach(t => { if (o.nodeName === 'DETAILS' && t.name === 'open') return; if (o.getAttribute(t.name) !== t.value) o.setAttribute(t.name, t.value); });
+      morph(o, n);
+      if (o.nodeName === 'SELECT') { const s = [...o.options].findIndex(q => q.hasAttribute('selected')); if (document.activeElement !== o || moved) o.selectedIndex = Math.max(0, s); }
+      if (o.nodeName === 'INPUT' && document.activeElement !== o && o.name === 'v' && o.id !== 'tin' && o.value !== n.getAttribute('value')) o.value = n.getAttribute('value') || '';
+    });
+    for (let i = x.length - 1; i >= y.length; i--) a.removeChild(x[i]);
+  }
+  const put = (el, html) => { const t = document.createElement('template'); t.innerHTML = html; morph(el, t.content); };
+
+  /* ---- Skrin permulaan dan laporan ---- */
+  const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Sim.get())); } catch (e) { /* mod peribadi */ } };
+  function startScreen() {
+    const s = saved(), lost = ui.confirmNew;
+    return `<main class="start"><div class="cover">
+      <h1>Meja IT</h1>
+      <p class="lead">Awak satu-satunya orang IT di Wau Biru Logistik. 22 kakitangan, empat aras, lapan pelayan. Setiap kali sesuatu rosak, tiketnya sampai ke meja awak.</p>
+      ${s ? `<button class="b main" data-u="sambung">Sambung Hari ${s.day}${s.ended ? ', laporan' : ', ' + IT.clock(s.t)}</button>` : ''}
+      <fieldset><legend>Kesukaran</legend>${[['santai', 'Santai', 'SLA dua kali lebih panjang, tiket lebih sedikit'], ['biasa', 'Biasa', 'Rentak pejabat sebenar'], ['sibuk', 'Sibuk', 'Tiket lebih banyak, SLA lebih pendek']].map(d => `<label><input type="radio" name="diff" value="${d[0]}"${ui.diff === d[0] ? ' checked' : ''}><span><b>${d[1]}</b>${d[2]}</span></label>`).join('')}</fieldset>
+      <div class="acts"><button class="b ${s ? '' : 'main'}" data-u="baharu:1">Mula Hari 1</button><button class="b" data-u="baharu:6">Terus ke semua sistem</button></div>
+      ${lost ? `<p class="warnbox" role="alert">Permainan yang disimpan akan diganti. Tekan sekali lagi untuk teruskan.</p>` : ''}
+      <ol class="days">${[1, 2, 3, 4, 5].map(d => `<li><b>${IT.DAYNAME[d]}</b>${IT.DAYINFO[d]}</li>`).join('')}</ol>
+      <p class="fine">Syarikat, orang, nombor dan alamat dalam permainan ini semuanya rekaan. Kemajuan disimpan dalam pelayar ini sahaja.</p>
+    </div><div class="art">${ui.art}</div></main>`;
+  }
+  function endScreen() {
+    const S = Sim.get(), r = S.report, nx = IT.nextLevel(S.xp);
+    return `<main class="report"><section><p class="day">Hari ${r.day} tamat</p><h1>Gred ${r.grade}</h1><p class="lead">${{ A: 'Kerja kemas. Pejabat berjalan lancar.', B: 'Hari yang baik, dengan sedikit ruang untuk lebih pantas.', C: 'Kerja siap, tetapi ada yang menunggu terlalu lama.', D: 'Ramai yang kecewa hari ini. Semak semula tiket yang lewat.', E: 'Pengurus mahu berbincang. Cuba ulang hari ini.' }[r.grade]}</p>
+      <dl><div><dt>Tiket selesai</dt><dd>${r.closed}</dd></div><div><dt>Masih terbuka</dt><dd>${r.open}</dd></div><div><dt>Dalam SLA</dt><dd>${r.sla}%</dd></div><div><dt>Kepuasan</dt><dd>${r.csat}%</dd></div><div><dt>Sistem hidup</dt><dd>${r.up}%</dd></div><div><dt>Panggilan terlepas</dt><dd>${r.missed}</dd></div></dl>
+      <h2>Pelanggaran amalan</h2>${r.viol.length ? `<ul class="plain">${r.viol.map(v => `<li>${esc(v)}</li>`).join('')}</ul>` : '<p>Tiada. Rekod audit bersih.</p>'}
+      <p><b>${IT.level(S.xp)}</b>, ${S.xp} mata (+${r.xp} hari ini).${nx ? ` ${nx[0] - S.xp} mata lagi ke ${nx[1]}.` : ''}</p>
+      <div class="acts"><button class="b main" data-u="esok">Mula Hari ${r.day + 1}: ${IT.DAYINFO[Math.min(5, r.day + 1)]}</button>${ui.canRedo() ? '<button class="b" data-u="ulang">Ulang hari ini</button>' : ''}<button class="b" data-u="menu">Menu utama</button></div></section></main>`;
+  }
+  ui.canRedo = () => { try { return !!localStorage.getItem(KEY + '-pagi'); } catch (e) { return false; } };
+  const dawn = () => { try { localStorage.setItem(KEY + '-pagi', JSON.stringify(Sim.get())); } catch (e) { /* mod peribadi */ } save(); };
+
+  /* ---- Bar atas ---- */
+  function topbar() {
+    const S = Sim.get(), n = S.day, open = S.tickets.filter(t => t.state === 'buka').length;
+    return `<div class="brand">Meja IT</div><div class="time"><b>${IT.clock(S.t)}</b><span>Hari ${n}, ${IT.DAYNAME[(n - 1) % 5 + 1]}</span></div>
+      <div class="speed" role="group" aria-label="Kelajuan masa">${[[0, 'Jeda'], [1, '1x'], [2, '2x'], [5, '5x']].map(([v, l]) => `<button type="button" data-u="laju:${v}" aria-pressed="${ui.speed === v}">${l}</button>`).join('')}</div>
+      <div class="meter"><span>Kepuasan</span><b>${Math.round(S.csat)}%</b></div><div class="meter"><span>${IT.level(S.xp)}</span><b>${S.xp} mata</b></div><div class="meter wide"><span>Bajet</span><b>RM ${S.w.budget.toLocaleString('en')}</b></div>
+      <div class="right"><button type="button" class="q" data-u="bunyi" aria-pressed="${!Snd.muted()}">${Snd.muted() ? 'Bunyi mati' : 'Bunyi hidup'}</button>${Sim.canEnd() ? `<button type="button" class="b main" data-u="tamat">Tamat syif${open ? ` (${open} terbuka)` : ''}</button>` : '<button type="button" class="q" data-u="menu">Menu</button>'}</div>`;
+  }
+  const jobsBar = () => { const S = Sim.get(); return S.jobs.length ? S.jobs.map(j => { const wait = j.floor !== undefined && !j.on; return `<div class="job"><span>${esc(j.label)}${j.floor !== undefined ? `, ${IT.FLOORS[j.floor]}` : ''}</span><span class="bar"><i style="width:${wait ? 0 : Math.round((1 - j.left / j.total) * 100)}%"></i></span><span class="num">${wait ? 'menunggu giliran' : j.left + ' min'}</span></div>`; }).join('') : ''; };
+
+  /* ---- Tiket ---- */
+  const left = (S, t) => t.sla - (S.t - t.born);
+  const slaBar = (S, t) => { const l = left(S, t), p = Math.max(0, Math.round(l / t.sla * 100)); return `<span class="bar sla ${l < 0 ? 'bad' : p < 30 ? 'warn' : ''}"><i style="width:${p}%"></i></span><span class="num">${l < 0 ? 'lewat ' + -l : l} min</span>`; };
+  const whoName = (S, t) => t.who ? S.w.users[t.who].name : 'Sistem pemantauan';
+  function guide(S, t) {
+    if (S.day !== 1 || !t || t.tpl !== 'kunci' || t.state !== 'buka' || S.tickets[0] !== t) return '';
+    const u = S.w.users[t.who], a = ui.st.akaun || {}, i = !t.asked.length ? 'Tekan salah satu soalan di bawah untuk tahu apa yang berlaku.' : u.locked && ui.view !== 'akaun' ? `Akaunnya dikunci. Buka <b>Akaun</b> dalam menu.` : u.locked && a.sel !== t.who ? `Pilih <b>${esc(u.name)}</b> daripada senarai.` : u.locked && !S.jobs.length ? 'Tekan <b>Buka kunci</b>.' : u.locked ? 'Kerja sedang dibuat. Tunggu masa berjalan.' : 'Siap. Tekan <b>Sahkan selesai</b> supaya pengguna mencuba semula.';
+    return `<p class="guide"><b>Tiket pertama</b> ${i}</p>`;
+  }
+  function side() {
+    const S = Sim.get(), open = S.tickets.filter(t => t.state === 'buka').sort((a, b) => a.pri - b.pri || left(S, a) - left(S, b)), t = Sim.find(ui.tid);
+    const list = `<div class="queue"><h2>Tiket <span class="num">${open.length} terbuka</span></h2>${open.map(x => `<button type="button" class="slip p${x.pri}${x === t ? ' on' : ''}" data-go="tiket:${x.id}"${x === t ? ' aria-current="true"' : ''}><span class="pr">P${x.pri}</span><span class="tx"><b>${esc(x.subj)}</b><small>#${x.id}, ${esc(whoName(S, x))}</small></span><span class="tm">${slaBar(S, x)}</span></button>`).join('') || `<p class="none">${S.sched.length ? 'Tiada tiket sekarang. Tiket seterusnya akan masuk sendiri. Guna 5x untuk mempercepat masa.' : 'Semua tiket hari ini selesai. Awak boleh tamatkan syif.'}</p>`}</div>`;
+    return list + (t ? detail(S, t, open) : '');
+  }
+  function detail(S, t, open) {
+    const p = IT.TPL[t.tpl], u = t.who && S.w.users[t.who], live = t.state === 'buka', q = Sim.questions(t);
+    let h = `<article class="tk" aria-label="Tiket ${t.id}"><header><div><h3>${esc(t.subj)}</h3><p>#${t.id}, ${PRI[t.pri]}, ${esc(p.cat)}, melalui ${t.chan}</p></div><button type="button" class="q" data-u="tutup">Tutup</button></header>`;
+    if (u) h += `<p class="who"><b>${esc(u.name)}</b> ${esc(u.title)}, ${IT.FLOORS[u.floor]} <span class="lk">${u.pc ? `<button type="button" class="tl" data-go="peranti:pc:${u.pc}">${tag(u.pc)}</button>` : ''}<button type="button" class="tl" data-go="telefon:sambungan:${u.ext}">${tag('TEL-' + u.ext)}</button><button type="button" class="lnk" data-go="akaun:${u.id}">Akaun</button></span></p>`;
+    h += guide(S, t) + `<div class="chat" id="chat" tabindex="0" aria-live="polite">${t.chat.map(c => `<p class="${c.me ? 'me' : c.sys ? 'sys' : 'usr'}"><small>${IT.clock(c.t)}</small>${esc(c.x)}</p>`).join('')}</div>`;
+    if (live) {
+      const qs = q.map((x, i) => t.asked.includes(i) ? '' : `<button type="button" class="ask" data-u="tanya:${t.id}:${i}">${esc(x[0])}</button>`).join('');
+      h += qs ? `<div class="asks">${qs}</div>` : '';
+      h += `<div class="acts">${t.who ? `<button type="button" class="b" data-u="sah:${t.id}"${t.verified !== null ? ' disabled' : ''}>Sahkan identiti<small>3 min</small></button>` : ''}<button type="button" class="b" data-u="lulus:${t.id}"${t.appr ? ' disabled' : ''}>Minta kelulusan<small>10 min</small></button><button type="button" class="b" data-u="notis:${t.id}"${t.ann ? ' disabled' : ''}>Hantar notis gangguan</button><button type="button" class="b" data-u="petunjuk:${t.id}"${t.hints > 2 ? ' disabled' : ''}>Petunjuk<small>${3 - t.hints} baki, tolak mata</small></button></div>`;
+      const o = open.filter(x => x !== t && (x.who || p.mon)); if (o.length) h += `<label class="link">Pautkan sebagai laporan berulang kepada <select data-link="${t.id}"><option value="">Pilih tiket</option>${o.map(x => `<option value="${x.id}">#${x.id} ${esc(x.subj)}</option>`).join('')}</select></label>`;
+      h += `<div class="acts fin"><button type="button" class="b main" data-u="siap:${t.id}">Sahkan selesai</button><button type="button" class="b risk" data-u="tolak:${t.id}">Tolak dan lapor</button></div>`;
+    } else if (t.state === 'selesai') h += `<div class="done"><p><b>${t.rating} daripada 5</b> kepuasan, +${t.xp} mata, siap dalam ${t.done - t.born} minit.</p>${t.bad ? `<p class="warnbox">${esc(t.bad)}</p>` : ''}<h4>Apa yang berlaku</h4><p>${esc(p.why)}</p></div>`;
+    else h += `<div class="done"><p>Tiket ini dipautkan kepada tiket utama. Ia ditutup bersama tiket itu.</p></div>`;
+    return h + '</article>';
+  }
+
+  /* ---- Lukis ---- */
+  let lastChat = '';
+  function draw() {
+    const app = $('#app');
+    if (ui.screen !== 'main') { app.className = 'full'; app.innerHTML = ui.screen === 'mula' ? startScreen() : endScreen(); document.title = 'Meja IT'; return; }
+    if (app.className !== 'game') { app.className = 'game'; app.innerHTML = `<header id="top"></header><nav id="nav" aria-label="Konsol"></nav><main id="main"></main><aside id="side" aria-label="Tiket"></aside><div id="jobs" aria-live="off"></div><div id="ring"></div><div id="swap"></div>`; lastChat = ''; }
+    const S = Sim.get(), n = S.tickets.filter(t => t.state === 'buka').length;
+    app.dataset.side = ui.side;
+    put($('#top'), topbar()); put($('#jobs'), jobsBar()); put($('#side'), side());
+    put($('#nav'), NAV.map(([k, l]) => `<button type="button" data-go="${k}"${ui.view === k ? ' aria-current="page"' : ''}>${l}</button>`).join(''));
+    put($('#main'), V[ui.view](S, view()));
+    put($('#ring'), S.ring ? `<div class="ringer" role="alert"><b>Telefon berdering</b><span>${esc(whoName(S, Sim.find(S.ring.id)))}</span><button type="button" class="b main" data-u="jawab">Jawab panggilan</button></div>` : '');
+    put($('#swap'), `<button type="button" data-u="sisi:konsol" aria-pressed="${ui.side === 'konsol'}">Konsol</button><button type="button" data-u="sisi:tiket" aria-pressed="${ui.side === 'tiket'}">Tiket (${n})</button>`);
+    const c = $('#chat'), sig = ui.tid + ':' + (Sim.find(ui.tid) || { chat: [] }).chat.length; if (c && sig !== lastChat) { c.scrollTop = c.scrollHeight; lastChat = sig; }
+    document.title = n ? `(${n}) Meja IT` : 'Meja IT';
+  }
+  let queued = false;
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } };
+  function toast(x, bad) { const e = document.createElement('p'); e.className = bad ? 'bad' : ''; e.textContent = x; $('#toasts').append(e); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); setTimeout(() => e.remove(), 5200); }
+
+  Sim.on((k, v) => {
+    if (k === 'toast') toast(v.x, v.bad); else if (k === 'ticket') { Snd.ticket(); toast(`Tiket baharu #${v.id}: ${v.subj}`); if (!Sim.find(ui.tid)) ui.tid = v.id; } else if (k === 'ring') Snd.ring(); else if (k === 'ringstop') Snd.stop();
+    else if (k === 'close') { if (v.rating > 2) Snd.ok(); else Snd.no(); } else if (k === 'nope') Snd.no(); else if (k === 'level') toast(`Naik pangkat: ${v}.`); else if (k === 'end') { Snd.stop(); ui.screen = 'tamat'; $('#toasts').replaceChildren(); save(); window.scrollTo(0, 0); }
+    later();
+  });
+
+  /* ---- Masa ---- */
+  let acc = 0, prev = performance.now(), mins = 0;
+  setInterval(() => { const now = performance.now(), dt = Math.min(1000, now - prev); prev = now; if (ui.screen !== 'main' || !ui.speed || document.hidden) return; acc += dt * ui.speed; while (acc >= 2000 && ui.screen === 'main') { acc -= 2000; Sim.minute(); if (++mins % 5 === 0) save(); } }, 100);
+
+  /* ---- Navigasi ---- */
+  function go(v) {
+    const i = v.indexOf(':'), k = i < 0 ? v : v.slice(0, i); let rest = i < 0 ? null : v.slice(i + 1);
+    if (k === 'tiket') { ui.tid = +rest; ui.side = 'tiket'; return draw(); }
+    const same = ui.view === k; ui.view = k; ui.side = 'konsol'; const s = view();
+    if (rest !== null) { const T = IT.TABS[k], j = rest.indexOf(':'), tb = j < 0 ? null : rest.slice(0, j); if (tb && T && T.some(t => t[0] === tb)) { s.tab = tb; rest = rest.slice(j + 1); } else if (T) s.tab = T[0][0]; if (rest) s.sel = rest; s.q = same ? s.q : ''; }
+    draw(); const m = $('#main'); if (!same) m.scrollTop = 0; else if (rest !== null && window.innerWidth < 1100) m.scrollTop = 0;
+    const d = $('.det'); if (d && rest) d.scrollTop = 0;
+  }
+  function doAct(a, args) { const e = Sim.act(a, args); if (e) { toast(e, true); Snd.no(); } draw(); }
+  const args = v => v === '' ? [] : v.split('|');
+  const cmds = {
+    baharu(d) { if (saved() && !ui.confirmNew) { ui.confirmNew = true; return draw(); } ui.confirmNew = false; Sim.create(+d, ui.diff, (Date.now() ^ (Math.random() * 1e9)) | 0); Object.assign(ui, { screen: 'main', view: 'pejabat', st: {}, tid: null, side: 'konsol', speed: 1 }); acc = 0; dawn(); draw(); },
+    sambung() { Sim.set(saved()); const S = Sim.get(); Object.assign(ui, { screen: S.ended ? 'tamat' : 'main', st: {}, view: 'pejabat', tid: null, speed: 1 }); if (S.ring) Snd.ring(); draw(); },
+    menu() { save(); Snd.stop(); ui.screen = 'mula'; ui.confirmNew = false; draw(); }, tamat() { Sim.endDay(); }, esok() { Sim.nextDay(); ui.screen = 'main'; ui.tid = null; ui.view = 'pejabat'; dawn(); draw(); },
+    ulang() { try { Sim.set(JSON.parse(localStorage.getItem(KEY + '-pagi'))); } catch (e) { return; } ui.screen = 'main'; ui.tid = null; ui.view = 'pejabat'; save(); draw(); },
+    laju(v) { ui.speed = +v; draw(); }, bunyi() { Snd.toggle(); const S = Sim.get(); if (!Snd.muted() && S.ring) Snd.ring(); draw(); }, sisi(v) { ui.side = v; draw(); }, tutup() { ui.tid = null; draw(); }, jawab() { const t = Sim.answer(); if (t) { ui.tid = t.id; ui.side = 'tiket'; } draw(); },
+    tanya: (t, i) => Sim.ask(t, i), sah: t => Sim.verify(t), lulus: t => Sim.approve(t), notis: t => Sim.announce(t), petunjuk: t => Sim.hint(t), siap: t => Sim.confirm(t), tolak: t => Sim.reject(t)
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-u],[data-go],[data-tab],button[data-a]'); if (!b || b.disabled) return;
+    if (b.dataset.u) { const [c, ...a] = b.dataset.u.split(':'); return cmds[c](...a); }
+    if (b.dataset.go) return go(b.dataset.go);
+    if (b.dataset.tab) { const [v, t] = b.dataset.tab.split(':'); Object.assign(ui.st[v] = ui.st[v] || {}, { tab: t, sel: undefined, q: '' }); $('#main').scrollTop = 0; return draw(); }
+    doAct(b.dataset.a, args(b.dataset.v));
+  });
+  document.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('g[data-go]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(g.dataset.go); }
+    if (e.target.id === 'tin' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); ui.hi = Math.max(0, Math.min(ui.hist.length, ui.hi + (e.key === 'ArrowUp' ? -1 : 1))); e.target.value = ui.hist[ui.hi] || ''; } });
+  document.addEventListener('change', e => {
+    const x = e.target; if (x.name === 'diff') { ui.diff = x.value; return; }
+    if (x.dataset.link) { if (x.value) Sim.link(x.dataset.link, x.value); x.value = ''; return; }
+    if (x.nodeName === 'SELECT' && x.dataset.a) { const v = args(x.dataset.v).concat(x.value); x.blur(); doAct(x.dataset.a, v); }
+  });
+  document.addEventListener('input', e => { if (e.target.dataset.q) { ui.st[e.target.dataset.q].q = e.target.value; draw(); } });
+  document.addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target, i = f.elements.v, v = i.value;
+    if (f.dataset.term) { const s = view(); if (v.trim()) { ui.hist.push(v); ui.hi = ui.hist.length; } if (v.trim() === 'clear') s.out = []; else s.out = (s.out || []).concat('IT> ' + v, IT.term(Sim.get(), v)).slice(-300); i.value = ''; draw(); const o = $('#tout'); o.scrollTop = o.scrollHeight; return; }
+    i.blur(); doAct(f.dataset.a, args(f.dataset.v).concat(v));
+  });
+  window.addEventListener('pagehide', () => { if (ui.screen === 'main') save(); });
+
+  // Lukisan pejabat pada skrin permulaan, tanpa kawalan
+  Sim.create(1, 'biasa', 5); ui.art = IT.scene(Sim.get()).replace(/ (role="button"|tabindex="0"|data-go="[^"]*")/g, '').replace('role="group"', 'role="img"');
+  IT.ui = ui; draw();
+})();
