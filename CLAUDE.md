@@ -54,5 +54,6 @@ Dalam `js/kerja.js`: `K3['nama.tindakan'] = (w, ...hujah) => ({ scene, steps })`
 - Tiada sempang panjang dalam teks. Butang sekurang-kurangnya 44px. Teks mesti melepasi kontras AA.
 
 ## Langkah seterusnya
-1. Belum diuji oleh pemain sebenar. Semak sama ada SLA dan kelajuan 1x (2 saat = 1 minit permainan) terasa adil. Had SLA berada di `SLA` dan `DIFF` dalam `js/sim.js`.
-2. Pada telefon, lukisan pejabat perlu ditatal ke sisi.
+1. Push pertama ke `origin` dan hidupkan GitHub Pages (perlu log masuk GitHub pengguna). Buang baris ini selepas siap.
+2. Belum diuji oleh pemain sebenar. Semak sama ada SLA dan kelajuan 1x (2 saat = 1 minit permainan) terasa adil. Had SLA berada di `SLA` dan `DIFF` dalam `js/sim.js`.
+3. Pada telefon, lukisan pejabat perlu ditatal ke sisi.
