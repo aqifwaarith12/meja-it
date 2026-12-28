@@ -55,7 +55,7 @@
   function run(s, ids) { // jalankan kesan, kemudian maju
     cur.busy = true; clearTimeout(tip); if (cur.over) { eng.glow(cur.over, 0); cur.over = null; } const c = cur, f = s.f || []; let n = f.length + 1;
     const fin = () => { if (--n || cur !== c) return; c.busy = false; if (c.any) s.ok = true; else c.i++; if (IT.Sound.klik) IT.Sound.klik(); show(null); if (c.any) say(s.say.charAt(0).toUpperCase() + s.say.slice(1) + '.', s.bad); else say('');
-      panel(); if (!c.any && c.i >= c.steps.length) { c.busy = true; say(c.miss ? 'Siap.' : 'Siap, tanpa satu pun langkah yang salah.'); c.timer = setTimeout(() => { if (cur === c) close(true); }, 1100); } else if (!c.any) aim(); };
+      panel(); if (!c.any && c.i >= c.steps.length) { c.busy = true; say(c.miss ? 'Siap.' : 'Siap, tanpa satu pun langkah yang salah.'); c.timer = setTimeout(() => { if (cur === c) close(true); }, 1100); } else if (!c.any) aim(); else if (Lab.coach && left().length) setTimeout(() => { if (cur === c && !c.busy) aim(); }, 900); };   // tutorial: kamera pergi ke bahagian seterusnya selepas hasilnya dibaca
     f.forEach(([p, o]) => eng.move(p, o, 520, fin)); c.timer = setTimeout(fin, f.length ? 60 : 260);
     if (c.any && cur.scene.views[s.v]) eng.view(cur.scene.views[s.v], 600, target(s));
   }
