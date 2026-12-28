@@ -4,7 +4,15 @@ Permainan simulator IT dalam Bahasa Melayu. Awak satu-satunya orang IT di Wau Bi
 
 ## Main
 
-Buka `index.html` dalam pelayar. Tiada pemasangan dan tidak memerlukan internet.
+Main terus di https://aqifwaarith12.github.io/meja-it/ atau buka `index.html` dalam pelayar. Tiada pemasangan dan tidak memerlukan internet.
+
+Tekan **Tutorial** di skrin mula untuk hari latihan ringkas. Semasa bermain, **Panduan** menerangkan cara main, kerja tangan dan asas IT.
+
+## Bengkel 3D
+
+Kerja fizikal dibuat dengan tangan dalam bengkel 3D: buka PC dan tukar RAM, cari kertas tersangkut, tukar cakera pelayan, sambung lapan wayar soket dinding dan banyak lagi. Seret untuk memusing, tekan bahagian untuk bekerja, tahan untuk langkah yang bertanda. Setiap bahagian juga ada sebagai butang biasa, jadi papan kekunci sahaja sudah cukup.
+
+Bengkel memerlukan WebGL2. Tanpanya permainan tetap berjalan dan kerja siap sendiri mengikut masa.
 
 ## Apa yang diuruskan
 
@@ -15,13 +23,14 @@ Buka `index.html` dalam pelayar. Tiada pemasangan dan tidak memerlukan internet.
 - **Pengguna:** akaun, kelulusan, lesen, PC, pencetak, kakitangan baharu dan yang berhenti
 - **Keselamatan dan bangunan:** pancingan, malware, tebusan, kad akses, pintu dan CCTV
 
-Ada 81 jenis tiket. Simptom yang sama boleh datang daripada punca berbeza, jadi periksa dahulu sebelum membaiki.
+Ada 100 jenis tiket. Simptom yang sama boleh datang daripada punca berbeza, jadi periksa dahulu sebelum membaiki.
 
 ## Ujian
 
 ```
 node tests/solve.js
 node tests/views.js
+node tests/kerja.js
 ```
 
 Fon Barlow dan IBM Plex Mono menggunakan lesen SIL Open Font License, disertakan dalam `fonts/`.

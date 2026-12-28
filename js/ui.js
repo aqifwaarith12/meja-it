@@ -1,8 +1,8 @@
 /* Antara muka: susun atur, tiket, klik dan simpanan. */
 (function () {
   'use strict';
-  const IT = window.IT, Sim = IT.Sim, V = IT.V, esc = IT.esc, tag = IT.tag, Snd = IT.Sound, $ = s => document.querySelector(s);
-  const KEY = 'meja-it-v1', NAV = [['pejabat', 'Pejabat'], ['peranti', 'Peranti'], ['akaun', 'Akaun'], ['rangkaian', 'Rangkaian'], ['pelayan', 'Pelayan'], ['storan', 'Storan'], ['telefon', 'Telefon'], ['emel', 'E-mel'], ['bangunan', 'Bangunan'], ['keselamatan', 'Keselamatan'], ['stor', 'Stor'], ['terminal', 'Terminal'], ['manual', 'Manual']];
+  const IT = window.IT, Sim = IT.Sim, V = IT.V, esc = IT.esc, tag = IT.tag, Snd = IT.Sound, Lab = IT.Lab, $ = s => document.querySelector(s);
+  const KEY = 'meja-it-v1', NAV = [['pejabat', 'Pejabat'], ['peranti', 'Peranti'], ['akaun', 'Akaun'], ['rangkaian', 'Rangkaian'], ['pelayan', 'Pelayan'], ['storan', 'Storan'], ['telefon', 'Telefon'], ['emel', 'E-mel'], ['bangunan', 'Bangunan'], ['keselamatan', 'Keselamatan'], ['stor', 'Stor'], ['terminal', 'Terminal'], ['manual', 'Panduan']];
   const ui = { screen: 'mula', view: 'pejabat', st: {}, tid: null, side: 'konsol', speed: 1, diff: 'biasa', toasts: [], hist: [], hi: 0 };
   const view = () => ui.st[ui.view] = ui.st[ui.view] || {};
   const PRI = ['', 'Kritikal', 'Tinggi', 'Sederhana', 'Rendah'];
@@ -29,15 +29,16 @@
 
   /* ---- Skrin permulaan dan laporan ---- */
   const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Sim.get())); } catch (e) { /* mod peribadi */ } };
+  // Di skrin mula, Sim hanya memegang pejabat hiasan: jangan sekali-kali tulis ganti permainan sebenar dengannya
+  const save = () => { if (ui.screen === 'mula' || Sim.get().tut) return; try { localStorage.setItem(KEY, JSON.stringify(Sim.get())); } catch (e) { /* mod peribadi */ } };
   function startScreen() {
-    const s = saved(), lost = ui.confirmNew;
+    const s = saved(), lost = ui.confirmNew, fresh = !s && !ui.taught();
     return `<main class="start"><div class="cover">
       <h1>Meja IT</h1>
       <p class="lead">Awak satu-satunya orang IT di Wau Biru Logistik. 22 kakitangan, empat aras, lapan pelayan. Setiap kali sesuatu rosak, tiketnya sampai ke meja awak.</p>
       ${s ? `<button class="b main" data-u="sambung">Sambung Hari ${s.day}${s.ended ? ', laporan' : ', ' + IT.clock(s.t)}</button>` : ''}
       <fieldset><legend>Kesukaran</legend>${[['santai', 'Santai', 'SLA dua kali lebih panjang, tiket lebih sedikit'], ['biasa', 'Biasa', 'Rentak pejabat sebenar'], ['sibuk', 'Sibuk', 'Tiket lebih banyak, SLA lebih pendek']].map(d => `<label><input type="radio" name="diff" value="${d[0]}"${ui.diff === d[0] ? ' checked' : ''}><span><b>${d[1]}</b>${d[2]}</span></label>`).join('')}</fieldset>
-      <div class="acts"><button class="b ${s ? '' : 'main'}" data-u="baharu:1">Mula Hari 1</button><button class="b" data-u="baharu:6">Terus ke semua sistem</button></div>
+      <div class="acts">${fresh ? '<button class="b main" data-u="latihan">Mula dengan tutorial</button>' : ''}<button class="b ${s || fresh ? '' : 'main'}" data-u="baharu:1">Mula Hari 1</button><button class="b" data-u="baharu:6">Terus ke semua sistem</button>${fresh ? '' : '<button class="b" data-u="latihan">Tutorial</button>'}</div>
       ${lost ? `<p class="warnbox" role="alert">Permainan yang disimpan akan diganti. Tekan sekali lagi untuk teruskan.</p>` : ''}
       <ol class="days">${[1, 2, 3, 4, 5].map(d => `<li><b>${IT.DAYNAME[d]}</b>${IT.DAYINFO[d]}</li>`).join('')}</ol>
       <p class="fine">Syarikat, orang, nombor dan alamat dalam permainan ini semuanya rekaan. Kemajuan disimpan dalam pelayar ini sahaja.</p>
@@ -51,8 +52,9 @@
       <p><b>${IT.level(S.xp)}</b>, ${S.xp} mata (+${r.xp} hari ini).${nx ? ` ${nx[0] - S.xp} mata lagi ke ${nx[1]}.` : ''}</p>
       <div class="acts"><button class="b main" data-u="esok">Mula Hari ${r.day + 1}: ${IT.DAYINFO[Math.min(5, r.day + 1)]}</button>${ui.canRedo() ? '<button class="b" data-u="ulang">Ulang hari ini</button>' : ''}<button class="b" data-u="menu">Menu utama</button></div></section></main>`;
   }
+  ui.taught = () => { try { return !!localStorage.getItem(KEY + '-tutorial'); } catch (e) { return false; } };
   ui.canRedo = () => { try { return !!localStorage.getItem(KEY + '-pagi'); } catch (e) { return false; } };
-  const dawn = () => { try { localStorage.setItem(KEY + '-pagi', JSON.stringify(Sim.get())); } catch (e) { /* mod peribadi */ } save(); };
+  const dawn = () => { if (Sim.get().tut) return; try { localStorage.setItem(KEY + '-pagi', JSON.stringify(Sim.get())); } catch (e) { /* mod peribadi */ } save(); };
 
   /* ---- Bar atas ---- */
   function topbar() {
@@ -62,20 +64,20 @@
       <div class="meter"><span>Kepuasan</span><b>${Math.round(S.csat)}%</b></div><div class="meter"><span>${IT.level(S.xp)}</span><b>${S.xp} mata</b></div><div class="meter wide"><span>Bajet</span><b>RM ${S.w.budget.toLocaleString('en')}</b></div>
       <div class="right"><button type="button" class="q" data-u="bunyi" aria-pressed="${!Snd.muted()}">${Snd.muted() ? 'Bunyi mati' : 'Bunyi hidup'}</button>${Sim.canEnd() ? `<button type="button" class="b main" data-u="tamat">Tamat syif${open ? ` (${open} terbuka)` : ''}</button>` : '<button type="button" class="q" data-u="menu">Menu</button>'}</div>`;
   }
-  const jobsBar = () => { const S = Sim.get(); return S.jobs.length ? S.jobs.map(j => { const wait = j.floor !== undefined && !j.on; return `<div class="job"><span>${esc(j.label)}${j.floor !== undefined ? `, ${IT.FLOORS[j.floor]}` : ''}</span><span class="bar"><i style="width:${wait ? 0 : Math.round((1 - j.left / j.total) * 100)}%"></i></span><span class="num">${wait ? 'menunggu giliran' : j.left + ' min'}</span></div>`; }).join('') : ''; };
+  const jobsBar = () => { const S = Sim.get(); return S.jobs.length ? S.jobs.map(j => { const wait = j.floor !== undefined && !j.on, lab = j.arr && !j.hand && Lab.can(j); return `<div class="job"><span>${esc(j.label)}${j.floor !== undefined ? `, ${IT.FLOORS[j.floor]}` : ''}</span><span class="bar"><i style="width:${wait ? 0 : Math.round((1 - j.left / j.total) * 100)}%"></i></span><span class="num">${wait ? 'menunggu giliran' : j.hand ? 'dalam bengkel 3D' : j.left + ' min'}</span>${lab ? '<button type="button" class="b" data-u="bengkel">Buat sendiri dalam 3D</button>' : ''}</div>`; }).join('') : ''; };
 
   /* ---- Tiket ---- */
   const left = (S, t) => t.sla - (S.t - t.born);
   const slaBar = (S, t) => { const l = left(S, t), p = Math.max(0, Math.round(l / t.sla * 100)); return `<span class="bar sla ${l < 0 ? 'bad' : p < 30 ? 'warn' : ''}"><i style="width:${p}%"></i></span><span class="num">${l < 0 ? 'lewat ' + -l : l} min</span>`; };
   const whoName = (S, t) => t.who ? S.w.users[t.who].name : 'Sistem pemantauan';
   function guide(S, t) {
-    if (S.day !== 1 || !t || t.tpl !== 'kunci' || t.state !== 'buka' || S.tickets[0] !== t) return '';
+    if (S.tut || S.day !== 1 || !t || t.tpl !== 'kunci' || t.state !== 'buka' || S.tickets[0] !== t) return '';
     const u = S.w.users[t.who], a = ui.st.akaun || {}, i = !t.asked.length ? 'Tekan salah satu soalan di bawah untuk tahu apa yang berlaku.' : u.locked && ui.view !== 'akaun' ? `Akaunnya dikunci. Buka <b>Akaun</b> dalam menu.` : u.locked && a.sel !== t.who ? `Pilih <b>${esc(u.name)}</b> daripada senarai.` : u.locked && !S.jobs.length ? 'Tekan <b>Buka kunci</b>.' : u.locked ? 'Kerja sedang dibuat. Tunggu masa berjalan.' : 'Siap. Tekan <b>Sahkan selesai</b> supaya pengguna mencuba semula.';
     return `<p class="guide"><b>Tiket pertama</b> ${i}</p>`;
   }
   function side() {
     const S = Sim.get(), open = S.tickets.filter(t => t.state === 'buka').sort((a, b) => a.pri - b.pri || left(S, a) - left(S, b)), t = Sim.find(ui.tid);
-    const list = `<div class="queue"><h2>Tiket <span class="num">${open.length} terbuka</span></h2>${open.map(x => `<button type="button" class="slip p${x.pri}${x === t ? ' on' : ''}" data-go="tiket:${x.id}"${x === t ? ' aria-current="true"' : ''}><span class="pr">P${x.pri}</span><span class="tx"><b>${esc(x.subj)}</b><small>#${x.id}, ${esc(whoName(S, x))}</small></span><span class="tm">${slaBar(S, x)}</span></button>`).join('') || `<p class="none">${S.sched.length ? 'Tiada tiket sekarang. Tiket seterusnya akan masuk sendiri. Guna 5x untuk mempercepat masa.' : 'Semua tiket hari ini selesai. Awak boleh tamatkan syif.'}</p>`}</div>`;
+    const list = `<div class="queue"><h2>Tiket <span class="num">${open.length} terbuka</span></h2>${open.map(x => `<button type="button" class="slip p${x.pri}${x === t ? ' on' : ''}" data-go="tiket:${x.id}"${x === t ? ' aria-current="true"' : ''}><span class="pr">P${x.pri}</span><span class="tx"><b>${esc(x.subj)}</b><small>#${x.id}, ${esc(whoName(S, x))}</small></span><span class="tm">${slaBar(S, x)}</span></button>`).join('') || `<p class="none">${S.tut ? 'Tiada tiket sekarang.' : S.sched.length ? 'Tiada tiket sekarang. Tiket seterusnya akan masuk sendiri. Guna 5x untuk mempercepat masa.' : 'Semua tiket hari ini selesai. Awak boleh tamatkan syif.'}</p>`}</div>`;
     return list + (t ? detail(S, t, open) : '');
   }
   function detail(S, t, open) {
@@ -98,24 +100,44 @@
   let lastChat = '';
   function draw() {
     const app = $('#app');
-    if (ui.screen !== 'main') { app.className = 'full'; app.innerHTML = ui.screen === 'mula' ? startScreen() : endScreen(); document.title = 'Meja IT'; return; }
-    if (app.className !== 'game') { app.className = 'game'; app.innerHTML = `<header id="top"></header><nav id="nav" aria-label="Konsol"></nav><main id="main"></main><aside id="side" aria-label="Tiket"></aside><div id="jobs" aria-live="off"></div><div id="ring"></div><div id="swap"></div>`; lastChat = ''; }
-    const S = Sim.get(), n = S.tickets.filter(t => t.state === 'buka').length;
+    if (ui.screen !== 'main') { Lab.close(); put($('#coach'), ''); app.className = 'full'; app.innerHTML = ui.screen === 'mula' ? startScreen() : endScreen(); document.title = 'Meja IT'; return; }
+    if (app.className !== 'game') { app.className = 'game'; app.innerHTML = `<header id="top"></header><nav id="nav" aria-label="Konsol"></nav><main id="main"></main><section id="lab" aria-labelledby="labt" hidden></section><aside id="side" aria-label="Tiket"></aside><div id="jobs" aria-live="off"></div><div id="ring"></div><div id="swap"></div>`; lastChat = ''; }
+    const S = Sim.get(), n = S.tickets.filter(t => t.state === 'buka').length, tut = S.tut && IT.tutStep(S, ui); Lab.coach = !!tut;
     app.dataset.side = ui.side;
     put($('#top'), topbar()); put($('#jobs'), jobsBar()); put($('#side'), side());
     put($('#nav'), NAV.map(([k, l]) => `<button type="button" data-go="${k}"${ui.view === k ? ' aria-current="page"' : ''}>${l}</button>`).join(''));
     put($('#main'), V[ui.view](S, view()));
     put($('#ring'), S.ring ? `<div class="ringer" role="alert"><b>Telefon berdering</b><span>${esc(whoName(S, Sim.find(S.ring.id)))}</span><button type="button" class="b main" data-u="jawab">Jawab panggilan</button></div>` : '');
     put($('#swap'), `<button type="button" data-u="sisi:konsol" aria-pressed="${ui.side === 'konsol'}">Konsol</button><button type="button" data-u="sisi:tiket" aria-pressed="${ui.side === 'tiket'}">Tiket (${n})</button>`);
+    if (tut) coach(S, tut); else put($('#coach'), '');
     const c = $('#chat'), sig = ui.tid + ':' + (Sim.find(ui.tid) || { chat: [] }).chat.length; if (c && sig !== lastChat) { c.scrollTop = c.scrollHeight; lastChat = sig; }
     document.title = n ? `(${n}) Meja IT` : 'Meja IT';
   }
+  // Kad tutorial dan bingkai pada kawalan yang perlu ditekan
+  function coach(S, k) {
+    put($('#coach'), IT.tutCard(S, k, !!saved())); document.querySelectorAll('.cue').forEach(e => e.classList.remove('cue'));
+    const e = k.s && $(k.s(S)), c = $('#coach').firstElementChild; c.style.cssText = ''; c.classList.toggle('inlab', !!Lab.job()); if (!e || Lab.job()) return; e.classList.add('cue');
+    if (ui.tutNew) { ui.tutNew = false; e.scrollIntoView({ block: 'center' }); }
+    // Kad tidak boleh menutup benda yang ia suruh tekan: cuba sudut lain
+    const t = e.getBoundingClientRect(), hit = () => { const r = c.getBoundingClientRect(); return r.left < t.right + 6 && r.right > t.left - 6 && r.top < t.bottom + 6 && r.bottom > t.top - 6; };
+    for (const p of ['', 'left:auto;right:424px', 'top:74px;bottom:auto', 'left:auto;right:424px;top:74px;bottom:auto']) { if (innerWidth < 1100 && p.includes('424')) continue; c.style.cssText = p; if (!hit()) return; }
+    c.style.cssText = '';
+  }
+  /* ---- Bengkel 3D ---- */
+  function enter(j) {
+    if (!j || !Lab.can(j) || Lab.job()) return; j.hand = true; ui.side = 'konsol'; draw();
+    if (!Lab.open($('#lab'), j, Sim.get().w, j.label)) { j.hand = false; return draw(); }
+    ui.back = ui.speed; if (ui.speed > 1) ui.speed = 1; draw();   // masa berjalan biasa semasa bekerja dengan tangan
+  }
+  const leave = () => { if (ui.back > 1 && ui.speed === 1) ui.speed = ui.back; ui.back = 0; };
+  Lab.onDone = (j, miss) => { leave(); const n = Sim.handDone(j, miss); if (n) toast(miss ? `Siap dengan tangan, +${n} mata.` : `Kerja kemas tanpa kesilapan, +${n} mata.`); draw(); };
+  Lab.onClose = j => { leave(); j.hand = false; if (ui.screen === 'main') draw(); };
   let queued = false;
   const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } };
   function toast(x, bad) { const e = document.createElement('p'); e.className = bad ? 'bad' : ''; e.textContent = x; $('#toasts').append(e); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); setTimeout(() => e.remove(), 5200); }
 
   Sim.on((k, v) => {
-    if (k === 'toast') toast(v.x, v.bad); else if (k === 'ticket') { Snd.ticket(); toast(`Tiket baharu #${v.id}: ${v.subj}`); if (!Sim.find(ui.tid)) ui.tid = v.id; } else if (k === 'ring') Snd.ring(); else if (k === 'ringstop') Snd.stop();
+    if (k === 'toast') toast(v.x, v.bad); else if (k === 'ticket') { Snd.ticket(); toast(`Tiket baharu #${v.id}: ${v.subj}`); if (!Sim.find(ui.tid)) ui.tid = v.id; } else if (k === 'arrive') { if (Lab.auto()) setTimeout(() => { if (ui.screen === 'main' && Sim.get().jobs.includes(v)) enter(v); }, 0); } else if (k === 'ring') Snd.ring(); else if (k === 'ringstop') Snd.stop();
     else if (k === 'close') { if (v.rating > 2) Snd.ok(); else Snd.no(); } else if (k === 'nope') Snd.no(); else if (k === 'level') toast(`Naik pangkat: ${v}.`); else if (k === 'end') { Snd.stop(); ui.screen = 'tamat'; $('#toasts').replaceChildren(); save(); window.scrollTo(0, 0); }
     later();
   });
@@ -128,19 +150,25 @@
   function go(v) {
     const i = v.indexOf(':'), k = i < 0 ? v : v.slice(0, i); let rest = i < 0 ? null : v.slice(i + 1);
     if (k === 'tiket') { ui.tid = +rest; ui.side = 'tiket'; return draw(); }
+    if (Lab.job()) Lab.close();
     const same = ui.view === k; ui.view = k; ui.side = 'konsol'; const s = view();
     if (rest !== null) { const T = IT.TABS[k], j = rest.indexOf(':'), tb = j < 0 ? null : rest.slice(0, j); if (tb && T && T.some(t => t[0] === tb)) { s.tab = tb; rest = rest.slice(j + 1); } else if (T) s.tab = T[0][0]; if (rest) s.sel = rest; s.q = same ? s.q : ''; }
     draw(); const m = $('#main'); if (!same) m.scrollTop = 0; else if (rest !== null && window.innerWidth < 1100) m.scrollTop = 0;
     const d = $('.det'); if (d && rest) d.scrollTop = 0;
+    if (Sim.get().tut) { ui.tutNew = true; draw(); }   // skrol di atas mungkin menyorokkan sasaran tutorial
   }
   function doAct(a, args) { const e = Sim.act(a, args); if (e) { toast(e, true); Snd.no(); } draw(); }
   const args = v => v === '' ? [] : v.split('|');
+  const learnt = () => { try { localStorage.setItem(KEY + '-tutorial', '1'); } catch (e) { /* mod peribadi */ } };
   const cmds = {
     baharu(d) { if (saved() && !ui.confirmNew) { ui.confirmNew = true; return draw(); } ui.confirmNew = false; Sim.create(+d, ui.diff, (Date.now() ^ (Math.random() * 1e9)) | 0); Object.assign(ui, { screen: 'main', view: 'pejabat', st: {}, tid: null, side: 'konsol', speed: 1 }); acc = 0; dawn(); draw(); },
-    sambung() { Sim.set(saved()); const S = Sim.get(); Object.assign(ui, { screen: S.ended ? 'tamat' : 'main', st: {}, view: 'pejabat', tid: null, speed: 1 }); if (S.ring) Snd.ring(); draw(); },
-    menu() { save(); Snd.stop(); ui.screen = 'mula'; ui.confirmNew = false; draw(); }, tamat() { Sim.endDay(); }, esok() { Sim.nextDay(); ui.screen = 'main'; ui.tid = null; ui.view = 'pejabat'; dawn(); draw(); },
+    sambung() { ui.confirmNew = false; Sim.set(saved()); const S = Sim.get(); Object.assign(ui, { screen: S.ended ? 'tamat' : 'main', st: {}, view: 'pejabat', tid: null, speed: 1 }); if (S.ring) Snd.ring(); draw(); },
+    menu() { if (Sim.get().tut >= IT.TUT.length) learnt(); save(); Snd.stop(); ui.screen = 'mula'; ui.confirmNew = false; draw(); }, tamat() { Sim.endDay(); }, esok() { Sim.nextDay(); ui.screen = 'main'; ui.tid = null; ui.view = 'pejabat'; dawn(); draw(); },
     ulang() { try { Sim.set(JSON.parse(localStorage.getItem(KEY + '-pagi'))); } catch (e) { return; } ui.screen = 'main'; ui.tid = null; ui.view = 'pejabat'; save(); draw(); },
     laju(v) { ui.speed = +v; draw(); }, bunyi() { Snd.toggle(); const S = Sim.get(); if (!Snd.muted() && S.ring) Snd.ring(); draw(); }, sisi(v) { ui.side = v; draw(); }, tutup() { ui.tid = null; draw(); }, jawab() { const t = Sim.answer(); if (t) { ui.tid = t.id; ui.side = 'tiket'; } draw(); },
+    latihan() { save(); Lab.close(); Sim.practice((Date.now() ^ 7919) | 0); Object.assign(ui, { screen: 'main', view: 'pejabat', st: {}, tid: null, side: 'tiket', speed: 1, tutAt: 0 }); Sim.spawn('kunci', 'portal'); acc = 0; draw(); },
+    tutlagi() { Sim.get().tut++; draw(); }, tutsiap() { learnt(); ui.confirmNew = false; ui.screen = 'mula'; if (saved()) return draw(); cmds.baharu(1); },
+    bengkel() { enter(Sim.get().jobs.find(j => j.arr && !j.hand && Lab.can(j))); }, auto3d() { Lab.toggle(); draw(); },
     tanya: (t, i) => Sim.ask(t, i), sah: t => Sim.verify(t), lulus: t => Sim.approve(t), notis: t => Sim.announce(t), petunjuk: t => Sim.hint(t), siap: t => Sim.confirm(t), tolak: t => Sim.reject(t)
   };
   document.addEventListener('click', e => {

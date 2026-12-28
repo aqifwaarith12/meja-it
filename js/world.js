@@ -49,6 +49,14 @@
 
   const APPS = { 'Pejabat Suite': '24.2', 'Klien ERP': '8.1', 'Pelayar Web': '131', 'Pembaca PDF': '12.0' };
 
+  // Barang stor pada hari pertama
+  const STOCK = {
+    'Kabel LAN': 6, 'RAM 16GB': 3, 'Bekalan kuasa': 2, 'Toner': 3, 'Tetikus': 4, 'Papan kekunci': 3, 'Monitor': 2, 'Set kepala': 3, 'Telefon meja': 2, 'Laptop': 2, 'Bateri UPS': 0,
+    'Bateri CMOS': 3, 'SSD 512GB': 2, 'Soket LAN': 2, 'Penggelek cetak': 2, 'Kord gagang': 3, 'Pusat akses': 1, 'Modul SFP': 1, 'Cakera pelayan': 1, 'PSU pelayan': 1
+  };
+
+  /* Kerosakan fizikal disimpan sebagai tanda negatif (loose, jackBad, dead...). Tiada tanda bermakna elok,
+     jadi permainan yang disimpan sebelum tanda ini wujud masih boleh disambung. */
   function makeUser(w, [id, name, dept, title, floor], n) {
     w.users[id] = {
       id, name, dept, title, floor, pc: null, ext: String(floor || 9) + '0' + (n + 1),
@@ -77,7 +85,7 @@
     const w = {
       users: {}, pcs: {}, ext: {}, sw: {}, aps: {}, prn: {}, cams: {}, doors: {}, srv: {},
       hires: [], hireNext: 0, pcNum: 0, budget: 12000, licFree: 2,
-      stock: { 'Kabel LAN': 6, 'RAM 16GB': 3, 'Bekalan kuasa': 2, 'Toner': 3, 'Tetikus': 4, 'Papan kekunci': 3, 'Monitor': 2, 'Set kepala': 3, 'Telefon meja': 2, 'Laptop': 2, 'Bateri UPS': 0 }
+      stock: Object.assign({}, STOCK)
     };
     const port = (n, o) => Object.assign({ n, dev: '', on: false, vlan: 10, poe: false, err: 0, loop: false }, o);
     [0, 1, 2, 3].forEach(f => {
@@ -161,22 +169,26 @@
     return null;
   };
   const stormOn = s => s.ports.some(p => p.loop && p.on);
-  const wired = (w, dev, needPoe) => { const x = portOf(w, dev); return !!x && x.s.on && x.p.on && (!needPoe || x.p.poe); };
+  const swUp = s => s.on && !s.sfpBad;
+  const wired = (w, dev, needPoe) => { const x = portOf(w, dev); return !!x && swUp(x.s) && x.p.on && (!needPoe || x.p.poe); };
+  const powered = (w, dev) => { const x = portOf(w, dev); return !!x && x.s.on && x.p.on && x.p.poe; };   // PoE sampai walaupun uplink suis putus
+  const srvUp = (w, id) => w.srv[id].on && !w.srv[id].unplug;
   const full = d => d[0] >= d[1] * 0.985;
-  const svc = (w, id, name) => { const s = w.srv[id]; return s.on && !!s.svc[name] && !(full(s.disk) && ['FS01', 'DB01', 'MAIL01'].includes(id)); };
+  const svc = (w, id, name) => { const s = w.srv[id]; return srvUp(w, id) && !!s.svc[name] && !(full(s.disk) && ['FS01', 'DB01', 'MAIL01'].includes(id)); };
   const wan = w => { const i = w.net.isp[w.net.wan]; return i.up && !i.hang; };
   const slow = w => wan(w) && !!w.net.hog && !w.net.limit.includes(w.net.hog) && w.pcs[w.net.hog].on;
 
   function pcNet(w, id) {
     const pc = w.pcs[id], x = portOf(w, id), r = { link: false, ip: '', lan: false, dns: false, inet: false, why: '' };
     if (!pc.on) return Object.assign(r, { why: 'PC tidak hidup' });
-    if (!pc.cable || !x || !x.s.on || !x.p.on) return Object.assign(r, { why: 'Kabel rangkaian dikatakan tidak bersambung' });
+    if (!pc.cable || pc.jackBad || !x || !x.s.on || !x.p.on) return Object.assign(r, { why: 'Kabel rangkaian dikatakan tidak bersambung' });
     r.link = true;
     if (pc.iso) return Object.assign(r, { ip: pc.ip, why: 'PC diasingkan daripada rangkaian' });
     if (pc.stat) { r.ip = pc.stat; return Object.assign(r, { why: 'Bersambung, tetapi tiada internet' }); }
     if (+x.p.vlan !== 10) { r.ip = `10.10.${x.p.vlan}.77`; return Object.assign(r, { why: 'Bersambung, tetapi sistem syarikat tidak boleh dibuka' }); }
     if (!pc.ip) { r.ip = '169.254.18.' + (20 + pc.floor); return Object.assign(r, { why: 'Bersambung, tetapi tiada internet' }); }
     r.ip = pc.ip;
+    if (x.s.sfpBad) return Object.assign(r, { why: 'Satu aras terputus daripada pejabat lain' });
     if (stormOn(x.s)) return Object.assign(r, { why: 'Rangkaian seluruh aras tersekat' });
     r.lan = true;
     r.dns = svc(w, 'DC01', 'DNS');
@@ -190,8 +202,9 @@
   const canLogin = (w, u) => { const x = w.users[u]; return x.active && !x.locked && !x.pwOld && svc(w, 'DC01', 'Direktori'); };
   const shareOk = (w, u, s) => canLogin(w, u) && pcNet(w, w.users[u].pc).lan && svc(w, 'FS01', 'Perkongsian Fail') && !w.shares[s].bad && w.shares[s].groups.some(g => w.users[u].groups.includes(g));
   const erpOk = (w, u) => svc(w, 'ERP01', 'ERP Web') && svc(w, 'DB01', 'Pangkalan Data') && w.dns.erp.val === w.dns.erp.good && (!u || (pcNet(w, w.users[u].pc).dns && !w.pcs[w.users[u].pc].skew));
-  const apOk = (w, id) => wired(w, id, true) && !w.aps[id].hang && !(w.aps[id].noise && w.aps[id].noise === w.aps[id].ch);
-  const prnOk = (w, id) => { const p = w.prn[id]; return wired(w, id) && svc(w, 'FS01', 'Cetakan') && !p.jam && !p.stuck && p.toner > 0; };
+  const apUp = (w, id) => wired(w, id, true) && !w.aps[id].hang && !w.aps[id].dead;
+  const apOk = (w, id) => apUp(w, id) && !(w.aps[id].noise && w.aps[id].noise === w.aps[id].ch);
+  const prnOk = (w, id) => { const p = w.prn[id]; return wired(w, id) && svc(w, 'FS01', 'Cetakan') && !p.jam && !p.stuck && !p.worn && p.toner > 0; };
   const extReg = (w, n) => { const x = portOf(w, 'TEL-' + n), e = w.ext[n]; return !!x && wired(w, 'TEL-' + n, true) && +x.p.vlan === 20 && e.hw && !e.hang && svc(w, 'PBX01', 'Telefoni'); };
   const trunkOk = w => svc(w, 'PBX01', 'Telefoni') && w.pbx.trunk && wan(w);
   const mailOk = w => svc(w, 'MAIL01', 'Penghantaran E-mel') && wan(w);
@@ -212,10 +225,60 @@
     ['Storan awan', w => w.cloud.token && !full([w.cloud.used, w.cloud.size]) ? 'ok' : 'terputus']
   ];
 
+  /* ---------- Pemeriksaan di lokasi ----------
+     Senarai [bahagian, penemuan, rosak?]. Digunakan oleh tindakan "Pergi periksa" dan oleh bengkel 3D. */
+  function inspect(w, d) {
+    const x = portOf(w, d), o = [], add = (p, bad, a, b) => o.push([p, bad ? a : b, !!bad]);
+    if (d === 'BILIK') {
+      const r = w.room, acOk = r['ac' + r.ac];
+      add('ac', !acOk, `suhu ${r.temp}°C, penyaman udara ${r.ac} berhenti`, `suhu ${r.temp}°C, penyaman udara ${r.ac} berjalan`);
+      add('dulang', r.leak, 'dulang air di bawah penyaman udara melimpah berhampiran rak', 'dulang air kering');
+      add('ups', r.upsOld, 'lampu bateri UPS merah', 'lampu UPS hijau');
+    } else if (w.pcs[d]) {
+      const p = w.pcs[d], n = pcNet(w, d);
+      add('kuasa', p.loose, 'kabel kuasa di belakang PC longgar', 'kabel kuasa kemas');
+      add('butang', !p.on && !p.loose, p.psu ? 'PC dimatikan' : 'tiada lampu kuasa walaupun plag baik, bekalan kuasa mati', p.on ? 'lampu kuasa menyala' : 'lampu kuasa padam');
+      add('lan', !p.cable, 'klip kabel LAN patah dan wayarnya terkeluar', n.link ? 'kabel LAN kemas dan lampunya menyala' : 'kabel LAN elok tetapi lampunya padam');
+      add('jack', p.jackBad, 'soket LAN di dinding pecah dan wayarnya terkeluar', 'soket dinding elok');
+      if (p.on) add('kipas', p.hot, 'sirip penyejuk penuh habuk dan kipas berbunyi kuat', 'kipas berpusing senyap');
+      add('Monitor', p.noVideo || p.kit.Monitor || (p.on && p.stat), p.noVideo ? 'kabel video ke monitor longgar, skrin tertulis "Tiada isyarat"' : p.kit.Monitor ? 'monitor rosak, skrin berkelip' : `tetapan IP ditulis manual: ${p.stat}`, p.on ? 'skrin memaparkan desktop' : 'skrin gelap');
+      ['Tetikus', 'Papan kekunci', 'Set kepala'].forEach(k => { if (p.kit[k]) add(k, true, k.toLowerCase() + ' rosak'); });
+    } else if (d.startsWith('TEL-')) {
+      const e = w.ext[d.slice(4)], pw = powered(w, d);
+      add('skrin', !pw || !e.hw || e.hang || !extReg(w, e.num), !pw ? 'skrin gelap, tiada kuasa daripada kabel' : !e.hw ? 'skrin pecah dan butang tidak berfungsi' : e.hang ? 'skrin beku pada logo permulaan' : 'skrin hidup tetapi tertulis "Tiada perkhidmatan"', 'telefon hidup dan berdaftar');
+      add('kord', e.cordBad, 'kord gagang terputus di hujungnya', 'kord gagang elok');
+      add('kabel', false, '', 'kabel rangkaian dicucuk kemas');
+    } else if (w.prn[d]) {
+      const p = w.prn[d];
+      add('skrin', p.toner <= 0, 'skrin meminta toner baharu', p.stuck ? 'skrin menunjukkan giliran menunggu' : 'skrin hidup');
+      add('belakang', p.jam, 'kertas tersangkut pada penggelek belakang', 'laluan belakang bersih');
+      add('dulang', p.worn, 'penggelek kertas haus dan licin', 'penggelek kertas elok');
+    } else if (w.sw[d]) {
+      const s = w.sw[d];
+      add('kuasa', !s.on, 'suis langsung tiada lampu', 'lampu kuasa hijau');
+      add('uplink', s.sfpBad, 'lampu port menyala, tetapi lampu uplink fiber padam. Modul SFP panas', s.on ? 'lampu uplink hijau' : 'lampu uplink padam');
+    } else if (w.srv[d]) {
+      const s = w.srv[d];
+      add('cakera', s.diskBad, `lampu bay ${s.diskBad} kuning, bay lain hijau`, 'empat lampu cakera hijau');
+      add('psu', s.psuBad, 'lampu bekalan kuasa 2 kuning', s.on ? 'dua lampu bekalan kuasa hijau' : 'pelayan dimatikan');
+      add('lan', s.unplug, 'kabel rangkaian tercabut dari belakang pelayan', 'kabel rangkaian kemas');
+    } else {
+      const g = w.aps[d] || w.cams[d] || w.doors[d], pw = powered(w, d);
+      add('lampu', !pw || g.dead || g.hang, !pw ? 'tiada lampu langsung, tiada kuasa' : g.dead ? 'tiada lampu walaupun kabel membekalkan kuasa, peranti mati' : 'lampu merah tetap, peranti beku', 'lampu hijau');
+      if (w.cams[d]) add('kanta', g.dirty, 'kanta kabur dilitupi habuk dan sarang labah-labah', 'kanta bersih');
+      if (w.doors[d]) add('magnet', g.loose, 'plat magnet senget, pintu tidak rapat', 'plat magnet sejajar');
+      add('kabel', false, '', 'kabel rangkaian dicucuk kemas');
+    }
+    return o;
+  }
+
   /* ---------- Log diagnostik ---------- */
   function pcLog(w, id) {
     const p = w.pcs[id], n = pcNet(w, id), L = [];
     if (p.bsod) L.push(['ralat', `Sistem berhenti ${p.bsod} kali minggu ini: ralat memori pada slot 2`]);
+    if (p.hot) L.push(['ralat', 'Suhu CPU 97°C. Kelajuan dikurangkan sendiri untuk mengelakkan kerosakan']);
+    if (p.cmosBad) L.push(['ralat', 'Bateri CMOS lemah. Jam kembali ke tarikh kilang setiap kali PC dimatikan']);
+    if (p.ssdBad) L.push(['ralat', 'Cakera C: amaran SMART, 214 sektor rosak dan semakin bertambah']);
     if (p.skew) L.push(['amaran', `Jam PC tersasar ${p.skew} minit daripada DC01. Tiket keselamatan ditolak`]);
     if (full(p.disk)) L.push(['ralat', 'Ruang cakera C: hampir habis']);
     if (!p.drv) L.push(['ralat', 'Pemacu pencetak gagal dimuatkan']);
@@ -228,7 +291,9 @@
   }
   function srvLog(w, id) {
     const s = w.srv[id], L = [];
-    if (!s.on) return [['ralat', 'Pelayan tidak menjawab']];
+    if (!srvUp(w, id)) return [['ralat', 'Pelayan tidak menjawab']];
+    if (s.diskBad) L.push(['ralat', `RAID merosot: cakera bay ${s.diskBad} gagal. Data masih selamat pada cakera lain`]);
+    if (s.psuBad) L.push(['amaran', 'Bekalan kuasa 2 gagal. Pelayan berjalan dengan satu unit sahaja']);
     if (full(s.disk)) L.push(['ralat', 'Tulisan gagal: tiada ruang pada cakera data']);
     Object.entries(s.svc).forEach(([n, ok]) => { if (!ok) L.push(['ralat', `Perkhidmatan ${n} berhenti`]); });
     if (id === 'ERP01' && !svc(w, 'DB01', 'Pangkalan Data')) L.push(['ralat', 'ERP tidak dapat menyambung ke DB01:5432']);
@@ -245,5 +310,5 @@
     return L;
   }
 
-  Object.assign(IT, { FLOORS, swId, VLAN, DOMAIN, WEBIP, SPF, STAFF, HIRES, MANAGER, GROUP, GROUPS, ZONES, APPS, STATUS, build, makeUser, makePc, portOf, stormOn, wired, full, svc, wan, slow, pcNet, reach, canLogin, shareOk, erpOk, apOk, prnOk, extReg, trunkOk, mailOk, webOk, vpnOk, camOk, doorOk, pcLog, srvLog });
+  Object.assign(IT, { FLOORS, swId, VLAN, DOMAIN, WEBIP, SPF, STAFF, STOCK, HIRES, MANAGER, GROUP, GROUPS, ZONES, APPS, STATUS, build, makeUser, makePc, portOf, stormOn, swUp, wired, powered, srvUp, full, svc, wan, slow, pcNet, reach, canLogin, shareOk, erpOk, apUp, apOk, prnOk, extReg, trunkOk, mailOk, webOk, vpnOk, camOk, doorOk, inspect, pcLog, srvLog });
 })(typeof window !== 'undefined' ? window : globalThis);

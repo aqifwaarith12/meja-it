@@ -520,4 +520,105 @@
     pick: (w, r, U) => some(() => U(x => x.lic)), set: (w, c) => { w.users[c.u].lic = false; }, subj: 'Pejabat Suite minta aktifkan', body: () => 'Dokumen saya jadi "baca sahaja". Pejabat Suite tulis lesen tidak dijumpai.', q: () => [others('Tak.')],
     ok: (w, c) => yes(w.users[c.u].lic, 'Masih baca sahaja.'), fix: (w, c) => w.licFree > 0 ? [['lic.give', c.u]] : [['lic.buy'], ['lic.give', c.u]], hint: ['Lihat lesen dalam profil pengguna.', 'Semak baki lesen bebas.', 'Beri lesen. Jika habis, ambil semula daripada akaun yang tidak aktif atau beli.'], why: 'Lesen terlucut daripada akaun ini. Ambil semula lesen bekas pekerja sebelum membeli yang baharu.'
   });
+
+  /* ===================== KEROSAKAN FIZIKAL =====================
+     Simptomnya sengaja serupa dengan tiket lain. Puncanya hanya jelas selepas log dibaca atau peranti diperiksa. */
+  const onPc = (brk, chk, msg, act, o) => Object.assign({ pick: (w, r, U) => some(U), set: (w, c) => brk(w.pcs[P(w, c)]), ok: (w, c) => yes(chk(w.pcs[P(w, c)]), msg), fix: (w, c) => [[act, P(w, c)]] }, o);
+  add('kabelkuasa', 1, 'PC', 2, onPc(p => { p.loose = true; p.on = false; }, p => p.on, 'Masih mati.', 'pc.plug', {
+    subj: 'PC tak hidup langsung', body: () => 'Saya tekan butang kuasa, tak ada lampu dan tak ada bunyi. Semalam elok saja.',
+    q: () => [['Plag dan suis dinding hidup?', 'Hidup. Lampu meja di soket sama menyala.'], ['Ada bau hangus atau bunyi sebelum mati?', 'Tak ada. Cuma saya tolak PC ke dinding sikit semalam sebab nak luaskan meja.']],
+    hint: ['PC tidak boleh dicapai dari jauh. Pergi periksa.', 'Lihat belakang PC sebelum menukar apa-apa barang.', 'Kabel kuasanya longgar. Kemaskan sahaja, bekalan kuasa tidak rosak.'],
+    why: 'Kabel kuasa tercabut separuh apabila PC ditolak ke dinding. Simptomnya sama dengan bekalan kuasa rosak, jadi periksa kabel dahulu sebelum menukar barang RM 260.'
+  }));
+  add('skrinhitam', 1, 'PC', 3, onPc(p => { p.noVideo = true; }, p => !p.noVideo, 'Masih "Tiada isyarat".', 'pc.video', {
+    subj: 'Skrin gelap, tulis "Tiada isyarat"', body: () => 'Monitor saya hitam. Ada tulisan "Tiada isyarat" melompat-lompat. Lampu PC menyala macam biasa.',
+    q: () => [['Lampu monitor menyala?', 'Menyala, warna kuning.'], ['Ada alih monitor?', 'Ada, saya pusingkan sikit untuk tunjuk pada kawan.']],
+    hint: ['PC hidup dan boleh dicapai dari jauh. Masalahnya antara PC dan monitor.', 'Pergi periksa sambungan di belakang PC.', 'Kemaskan kabel video. Monitor tidak perlu diganti.'],
+    why: '"Tiada isyarat" bermakna monitor sihat tetapi tidak menerima gambar. Kabel video longgar semasa monitor dipusingkan.'
+  }));
+  add('kipas', 1, 'PC', 3, onPc(p => { p.hot = true; p.cpu = 74; }, p => !p.hot, 'Kipas masih bising dan PC masih lembap.', 'pc.fan', {
+    subj: 'PC lembap dan bunyi macam kapal terbang', body: () => 'PC saya bunyi kuat sangat dan makin lama makin lembap. Bahagian belakang rasa panas.',
+    q: () => [since('Makin teruk sebulan ini.'), restart, ['PC diletakkan di mana?', 'Bawah meja, dekat dengan karpet.']],
+    hint: ['Tiada proses pelik, jadi ini bukan masalah program.', 'Baca log PC dan lihat suhu CPU.', 'Bersihkan habuk pada kipas penyejuk di lokasi.'],
+    why: 'Habuk menutup sirip penyejuk. CPU memperlahankan dirinya sendiri supaya tidak terbakar.'
+  }));
+  add('cmos', 1, 'PC', 3, {
+    pick: (w, r, U) => some(U), set: (w, c) => { Object.assign(w.pcs[P(w, c)], { cmosBad: true, skew: 312 }); }, subj: 'Jam PC lari setiap pagi', body: () => 'Setiap pagi jam PC saya salah, lepas tu ERP tak bagi log masuk. Dah betulkan semalam, pagi ni jadi lagi.',
+    q: () => [others('Saya seorang.'), ['PC dimatikan setiap malam?', 'Ya, saya cabut plag sekali.'], ['Berapa umur PC itu?', 'Lama dah, lima enam tahun.']],
+    ok: (w, c) => all([!w.pcs[P(w, c)].cmosBad, 'Saya cuba matikan dan hidupkan semula, jamnya lari lagi.'], [!w.pcs[P(w, c)].skew, 'Jam masih salah, ERP masih tolak.']),
+    fix: (w, c) => [['pc.cmos', P(w, c)], ['pc.time', P(w, c)]], hint: ['Jam boleh disegerakkan, tetapi kenapa ia lari semula setiap pagi?', 'Baca log PC. Sesuatu di dalam PC tidak lagi menyimpan masa.', 'Tukar bateri CMOS di lokasi, kemudian segerakkan jam.'],
+    why: 'Bateri kecil pada papan induk menyimpan masa semasa PC dimatikan. Menyegerakkan jam sahaja hanya bertahan sehari.'
+  });
+  add('cakera', 1, 'PC', 2, onPc(p => { p.ssdBad = true; }, p => !p.ssdBad, 'Bunyi amaran cakera keluar lagi.', 'pc.ssd', {
+    subj: 'Fail rosak dan PC kerap tersekat', body: () => 'Tiga fail saya tak boleh dibuka, keluar "fail rosak". PC pun kadang-kadang beku setengah minit.',
+    q: () => [['Fail itu di mana?', 'Dalam PC saya, bukan folder dikongsi.'], ['Ada amaran keluar?', 'Ada sekali, pasal cakera. Saya tekan tutup.']],
+    hint: ['Ruang cakera mencukupi, jadi bukan cakera penuh.', 'Baca log PC dan cari amaran SMART.', 'Klon data dan tukar SSD sebelum ia mati terus.'],
+    why: 'SSD hampir mati. Amaran SMART memberi masa untuk menyalin data sebelum semuanya hilang.'
+  }));
+  add('penggelek', 1, 'Pencetak', 3, prn('Pencetak tarik tiga helai serentak', 'Pencetak aras kami tarik dua tiga helai sekali gus, lepas tu kadang-kadang langsung tak tarik kertas.', p => { p.worn = true; }, 'prn.roller', 'Getah penggelek yang licin tidak lagi mencengkam kertas.', 'Pergi periksa dulang kertas, kemudian tukar penggelek.'));
+  add('soket', 2, 'Rangkaian', 2, net1((w, c) => { w.pcs[P(w, c)].jackBad = true; }, {
+    q: () => [others('Tak, saya seorang.'), ['Ada alih meja atau PC?', 'Ya, semalam. Kerusi saya terlanggar soket di dinding.'], ['Lampu di belakang PC menyala?', 'Tak ada lampu.']],
+    fix: (w, c) => [['pc.jack', P(w, c)]], hint: ['Tiada lampu. Port suis hidup, jadi puncanya antara suis dan PC.', 'Pergi periksa. Kabelnya elok, tetapi lihat soket di dinding.', 'Ganti soket LAN dinding.'],
+    why: 'Soket dinding pecah dilanggar kerusi. Menukar kabel tidak membantu kerana putusnya di belakang soket.'
+  }));
+  add('dhcpmati', 2, 'Rangkaian', 1, {
+    pick: (w, r, U, busy) => { if (busy('DHCP') || busy('DC01')) return null; const c = some(U); return c && Object.assign(c, { lock: ['DHCP', 'DC01'] }); },
+    set: (w, c) => { w.srv.DC01.svc.DHCP = false; w.pcs[P(w, c)].ip = ''; }, subj: 'PC dapat alamat pelik, tiada internet', body: () => 'Baru hidupkan PC, tak ada internet. Saya tengok alamat IP dia 169.254 apa entah.',
+    q: () => [others('Seorang lagi yang baru sampai pun sama. Yang datang awal okey.'), ['Dah cuba cabut dan pasang kabel?', 'Dah, sama saja.']],
+    ok: (w, c) => { const n = IT.pcNet(w, P(w, c)); return all([IT.svc(w, 'DC01', 'DHCP'), 'Masih 169.254.'], [n.inet, `Masih tak boleh. ${n.why}.`]); }, fix: () => [['srv.svc', 'DC01', 'DHCP']],
+    hint: ['169.254 bermakna PC tidak mendapat IP daripada DHCP.', 'Skop masih ada alamat bebas. Adakah perkhidmatannya berjalan?', 'Mulakan semula perkhidmatan DHCP pada DC01.'],
+    why: 'Perkhidmatan DHCP berhenti. Simptomnya sama dengan skop penuh, tetapi membesarkan skop tidak membantu.', dup: ['Laptop saya pun tak dapat IP.']
+  });
+  add('aprosak', 2, 'Wi-Fi', 2, wifi((w, a) => { w.aps[a].dead = true; }, (w, a) => [['ap.new', a]], 'Perkakasan pusat akses mati. Port membekalkan kuasa, tetapi peranti tidak hidup langsung.', 'Jika mulakan semula tidak membantu, ganti pusat akses.', 'Wi-Fi aras kami mati. Semalam ada kilat kuat, lepas tu terus tak ada.', 'Tak nampak langsung.'));
+  add('uplink', 2, 'Rangkaian', 1, {
+    pick: (w, r, U, busy) => { const u = U(x => !busy(IT.swId(x.floor))); if (!u) return null; const s = IT.swId(w.users[u].floor); return { u, s, lock: [s] }; }, set: (w, c) => { w.sw[c.s].sfpBad = true; },
+    chan: 'telefon', subj: 'Satu aras terputus, telefon masih menyala', body: () => 'Satu aras kami tak ada rangkaian. Skrin telefon meja masih menyala tapi tertulis "Tiada perkhidmatan".',
+    q: () => [others('Semua di aras ni. Aras lain elok.'), ['Lampu pada suis menyala?', 'Nampak banyak lampu hijau, tapi satu di hujung padam.']],
+    ok: (w, c) => yes(IT.swUp(w.sw[c.s]), 'Satu aras masih terputus.'), fix: (w, c) => [['sw.sfp', c.s]], hint: ['Telefon masih mendapat kuasa, jadi suisnya hidup. Yang putus ialah laluan keluar dari aras itu.', 'Pergi periksa suis dan lihat lampu uplink.', 'Tukar modul SFP uplink.'],
+    why: 'Modul fiber yang menghubungkan suis aras dengan suis teras rosak. Suis hidup, tetapi terasing.', dup: ['Pintu aras ni tak baca kad.', 'ERP dan e-mel dua-dua tak boleh buka kat sini.']
+  });
+  const RACK = { FS01: ['Perkongsian Fail', 'Folder dikongsi hilang', 'Semua folder dikongsi hilang dari PC saya. Tadi ada orang tukar mentol dalam bilik pelayan.'], MAIL01: ['Penghantaran E-mel', 'E-mel terputus tiba-tiba', 'E-mel satu pejabat terputus serentak. Kontraktor lampu baru keluar dari bilik pelayan.'], WEB01: ['Pelayan Web', 'Laman web hilang terus', 'Laman web kita tamat masa. Kebetulan ada kontraktor dalam bilik pelayan tadi.'] };
+  add('kabelrak', 3, 'Bilik pelayan', 1, {
+    pick: (w, r, U, busy) => { const s = r.pick(Object.keys(RACK).filter(x => !busy(x))), c = s && some(U); return c && Object.assign(c, { s, lock: [s] }); }, set: (w, c) => { w.srv[c.s].unplug = true; },
+    subj: (w, c) => RACK[c.s][1], body: (w, c) => RACK[c.s][2], q: () => [others('Ya, semua orang.'), ['Kontraktor itu ada sentuh rak?', 'Dia alihkan tangga di belakang rak, itu saja yang saya nampak.']],
+    ok: (w, c) => yes(IT.svc(w, c.s, RACK[c.s][0]), 'Masih sama.'), fix: (w, c) => [['srv.cable', c.s]], hint: ['Cari pelayan yang tidak menjawab dalam Pelayan.', 'Mulakan semula tidak membantu. Pergi periksa pelayan itu dari belakang rak.', 'Kemaskan kabel rangkaian pelayan itu.'],
+    why: 'Kabel rangkaian pelayan tercabut semasa tangga dialihkan. Pelayannya hidup sepanjang masa.', dup: ['Saya pun kena juga.']
+  });
+  add('raid', 3, 'Pelayan', 2, {
+    ...mon, pick: (w, r, U, busy) => { const s = r.pick(['FS01', 'DB01', 'MAIL01'].filter(x => !busy(x))); return s && { s, b: 1 + r.int(4), lock: [s] }; }, set: (w, c) => { w.srv[c.s].diskBad = c.b; },
+    subj: (w, c) => `${c.s}: RAID merosot`, body: (w, c) => `Amaran pemantauan. Satu daripada empat cakera ${c.s} gagal. Data masih selamat, tetapi kegagalan kedua akan memusnahkannya.`,
+    ok: (w, c) => yes(!w.srv[c.s].diskBad, 'RAID masih merosot.'), fix: (w, c) => [['srv.hdd', c.s, c.b]],
+    hint: ['Baca log pelayan untuk nombor bay.', 'Hanya satu lampu bay berwarna kuning. Jangan cabut cakera lain.', 'Tukar cakera pada bay yang gagal sahaja.'], why: 'RAID bertahan dengan satu cakera gagal. Mencabut cakera yang salah pada saat ini boleh memusnahkan semua data.'
+  });
+  add('psupelayan', 3, 'Pelayan', 3, {
+    ...mon, pick: (w, r, U, busy) => { const s = r.pick(['ERP01', 'DB01', 'FS01'].filter(x => !busy(x))); return s && { s, lock: [s] }; }, set: (w, c) => { w.srv[c.s].psuBad = true; },
+    subj: (w, c) => `${c.s}: bekalan kuasa 2 gagal`, body: (w, c) => `Amaran pemantauan. ${c.s} kini bergantung pada satu bekalan kuasa sahaja.`, ok: (w, c) => yes(!w.srv[c.s].psuBad, 'Bekalan kuasa 2 masih gagal.'), fix: (w, c) => [['srv.psu', c.s]],
+    hint: ['Pelayan masih berjalan. Tidak perlu dimatikan.', 'Bekalan kuasa pelayan boleh ditukar semasa hidup, dari belakang rak.', 'Tukar unit yang lampunya kuning.'], why: 'Pelayan mempunyai dua bekalan kuasa supaya satu boleh gagal dan ditukar tanpa mematikan sistem.'
+  });
+  add('bocor', 3, 'Bilik pelayan', 2, {
+    ...mon, pick: srvPick('AIR'), set: w => { w.room.leak = true; }, subj: 'Pengesan air berbunyi di bilik pelayan', body: () => 'Amaran pemantauan. Air dikesan di lantai bilik pelayan, 40 cm dari rak.', ok: w => yes(!w.room.leak, 'Pengesan air masih berbunyi.'), fix: () => [['room.drain']],
+    hint: ['Suhu normal, jadi penyaman udara masih menyejukkan.', 'Pergi periksa bilik pelayan.', 'Kosongkan dulang dan bersihkan paip saliran.'], why: 'Paip saliran penyaman udara tersumbat, jadi air melimpah dari dulang. Air dan rak elektrik tidak boleh dibiarkan berdekatan.'
+  });
+  add('kord', 4, 'Telefon', 3, {
+    pick: (w, r, U) => some(U), set: (w, c) => { w.ext[tel(w, c)].cordBad = true; }, subj: 'Suara tak keluar dari gagang', body: () => 'Telefon berdering dan boleh jawab, tapi gagangnya senyap. Kalau guna pembesar suara, elok pula.',
+    q: () => [['Suara putus-putus atau langsung tiada?', 'Langsung tiada. Kalau goyang wayar, ada bunyi krek.'], others('Tak, telefon lain okey.')], ok: (w, c) => yes(!w.ext[tel(w, c)].cordBad, 'Gagang masih senyap.'), fix: (w, c) => [['ext.cord', tel(w, c)]],
+    hint: ['Telefon berdaftar dan pembesar suara elok, jadi rangkaian dan PBX baik.', 'Yang tinggal ialah laluan antara telefon dan gagang.', 'Tukar kord gagang di lokasi.'], why: 'Kord berpintal putus di dalam. Barang RM 20 ini lebih murah daripada mengganti seluruh telefon.'
+  });
+  add('dnd', 4, 'Telefon', 3, {
+    pick: (w, r, U) => some(U), set: (w, c) => { w.ext[tel(w, c)].dnd = true; }, subj: 'Telefon saya tak pernah berdering', body: () => 'Orang yang telefon saya terus masuk mel suara. Telefon di meja tak bunyi langsung.',
+    q: () => [['Pernah tetapkan pemajuan panggilan?', 'Tak pernah.'], ['Ada ikon pada skrin telefon?', 'Ada bulatan merah dengan garis di tengah.']], ok: (w, c) => yes(!w.ext[tel(w, c)].dnd, 'Masih terus ke mel suara.'), fix: (w, c) => [['ext.dnd', tel(w, c)]],
+    hint: ['Telefon berdaftar dan tiada pemajuan.', 'Lihat tetapan sambungan itu dalam Telefon.', 'Matikan mod jangan ganggu.'], why: 'Mod jangan ganggu tertekan. Simptomnya hampir sama dengan pemajuan panggilan, tetapi panggilan pergi ke mel suara, bukan orang lain.'
+  });
+  add('kabur', 4, 'Bangunan', 3, {
+    ...mon, pick: (w, r, U, busy) => { const id = r.pick(Object.keys(w.cams).filter(x => !busy(x))); return id && { id, lock: [id] }; }, set: (w, c) => { w.cams[c.id].dirty = true; }, subj: (w, c) => `${c.id} gambar kabur`, body: (w, c) => `Pengawal keselamatan melaporkan gambar ${c.id} kabur dan berbayang. Muka orang tidak dapat dikenal pasti.`,
+    ok: (w, c) => yes(!w.cams[c.id].dirty, 'Gambar masih kabur.'), fix: (w, c) => [['cam.clean', c.id]], hint: ['Kamera dalam talian, jadi rangkaian dan kuasanya baik.', 'Pergi periksa kanta kamera itu.', 'Bersihkan kanta di lokasi.'], why: 'Lampu inframerah kamera menarik serangga, kemudian labah-labah. Kanta perlu dibersihkan beberapa kali setahun.'
+  });
+  add('magnet', 4, 'Bangunan', 2, {
+    ...mon, pick: (w, r, U, busy) => { const id = r.pick(Object.keys(w.doors).filter(x => !busy(x))); return id && { id, lock: [id] }; }, set: (w, c) => { w.doors[c.id].loose = true; }, subj: (w, c) => `${c.id} tidak mengunci`, body: (w, c) => `Amaran keselamatan. ${c.id} membaca kad seperti biasa, tetapi pintunya boleh ditolak buka tanpa kad.`,
+    ok: (w, c) => yes(!w.doors[c.id].loose, 'Pintu masih boleh ditolak buka.'), fix: (w, c) => [['door.align', c.id]], hint: ['Pengawal pintu dalam talian. Mulakan semula tidak akan membantu.', 'Pergi periksa plat magnet di atas pintu.', 'Laraskan plat supaya rapat dengan magnet.'], why: 'Plat logam senget, jadi magnet tidak dapat mencengkam. Perisian melaporkan "dikunci" walaupun pintu sebenarnya terbuka.'
+  });
+  add('spam', 4, 'E-mel', 2, {
+    pick: srvUser('MAIL01'), set: w => { w.srv.MAIL01.svc['Penapis Spam'] = false; }, subj: 'Beratus spam masuk pagi ini', body: () => 'Peti masuk saya penuh iklan ubat dan loteri. 340 e-mel sejak pagi! E-mel pelanggan tenggelam.', q: () => [others('Ya, semua orang.'), ['Ada tekan apa-apa pautan?', 'Tak ada, saya padam saja.']],
+    ok: w => yes(IT.svc(w, 'MAIL01', 'Penapis Spam'), 'Spam masih masuk setiap minit.'), fix: () => [['srv.svc', 'MAIL01', 'Penapis Spam']], hint: ['E-mel biasa masih berjalan. Yang hilang ialah penapisnya.', 'Lihat perkhidmatan pada MAIL01.', 'Mulakan semula Penapis Spam.'], why: 'Penapis spam berhenti, jadi semua e-mel dihantar terus tanpa disemak.', dup: ['Kenapa tiba-tiba banyak spam?']
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

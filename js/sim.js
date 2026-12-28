@@ -15,7 +15,7 @@
   let S = null, hook = () => {};
   Sim.on = f => { hook = f; };
   Sim.get = () => S;
-  Sim.set = s => { S = s; };
+  Sim.set = s => { S = s; if (S) { S.w.stock = Object.assign({}, IT.STOCK, S.w.stock); S.jobs.forEach(j => { j.hand = false; }); } };
   const emit = (k, v) => hook(k, v);
 
   function rnd() { S.rng = (S.rng + 0x6D2B79F5) | 0; let t = Math.imul(S.rng ^ (S.rng >>> 15), 1 | S.rng); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -26,6 +26,8 @@
     S = { v: 1, day, diff, t: START, rng: seed | 0, w: IT.build(), tickets: [], seq: 1040, jobs: [], loc: 0, seen: {}, viol: [], freed: [], log: [], sched: [], csat: 80, xp: 0, ring: null, st: null, ended: false };
     beginDay(); return S;
   };
+  // Syif latihan: masa longgar, tiada jadual. Tiketnya dipanggil satu demi satu oleh tutorial.js.
+  Sim.practice = seed => { Sim.create(1, 'santai', seed); S.tut = 1; S.sched = []; return S; };
   function beginDay() {
     S.t = START; S.ended = false; S.jobs = []; S.ring = null; S.loc = 0;
     S.st = { closed: 0, inSla: 0, missed: 0, down: 0, mins: 0, xp0: S.xp, ratings: [] };
@@ -45,13 +47,13 @@
     S.tickets.filter(live).forEach(t => { if (t.who) set.add('u:' + t.who); if (t.ctx.u) set.add('u:' + t.ctx.u); (t.ctx.lock || []).forEach(l => set.add(l)); });
     return k => set.has(k);
   }
-  Sim.spawn = id => {
+  Sim.spawn = (id, chan) => {
     const tpl = IT.TPL[id], w = S.w, busy = busyFn();
     const U = (f = () => true) => { const l = Object.values(w.users).filter(u => u.active && u.pc && !busy('u:' + u.id) && f(u)); return l.length ? R.pick(l).id : null; };
     const c = tpl.pick(w, R, U, busy);
     if (!c || (!tpl.mon && !c.u) || (c.lock || []).some(busy)) return null;
     tpl.set(w, c);
-    return push(tpl, c, tpl.mon ? 'pemantauan' : tpl.chan || (rnd() < 0.2 ? 'telefon' : 'portal'));
+    return push(tpl, c, tpl.mon ? 'pemantauan' : chan || tpl.chan || (rnd() < 0.2 ? 'telefon' : 'portal'));
   };
   function push(tpl, c, chan, o) {
     const w = S.w, f = x => typeof x === 'function' ? x(w, c) : x;
@@ -154,11 +156,16 @@
     for (const j of S.jobs) {
       if (j.floor !== undefined) {
         if (site) continue; site = true;
-        if (!j.on) { j.on = true; const walk = Math.abs(S.loc - j.floor) * 2; j.left += walk; j.total += walk; S.loc = j.floor; const d = IT.ACT[j.act]; if (d.begin) d.begin(S, S.w, ...j.args); emit('move'); }
+        if (!j.on) { j.on = true; const walk = j.walk = Math.abs(S.loc - j.floor) * 2; j.left += walk; j.total += walk; S.loc = j.floor; const d = IT.ACT[j.act]; if (d.begin) d.begin(S, S.w, ...j.args); emit('move'); }
+        if (j.hand) continue;   // sedang dibuat dengan tangan dalam bengkel 3D
       }
-      if (--j.left <= 0) done.push(j);
+      j.left--;
+      if (j.floor !== undefined && !j.arr && j.total - j.left > (j.walk || 0)) { j.arr = true; emit('arrive', j); }
+      if (j.left <= 0 && !j.hand) done.push(j);
     }
-    if (!done.length) return;
+    if (done.length) finish(done);
+  }
+  function finish(done) {
     S.jobs = S.jobs.filter(j => !done.includes(j));
     done.forEach(j => {
       if (j.act[0] === '#') return ticketJob(j);
@@ -166,6 +173,12 @@
     });
     emit('change');
   }
+  // Kerja yang disiapkan dengan tangan terus selesai. Bonus lebih besar jika tiada langkah yang salah.
+  Sim.handDone = (j, miss) => {
+    if (!S.jobs.includes(j)) return 0;
+    const before = IT.level(S.xp), bonus = S.tut ? 0 : miss ? 4 : 10; j.hand = false; j.left = 0; S.xp += bonus; finish([j]);
+    if (IT.level(S.xp) !== before) emit('level', IT.level(S.xp)); return bonus;
+  };
   Sim.serverDown = () => IT.STATUS.filter(s => s[1](S.w) !== 'ok').length;
 
   Sim.minute = () => {
@@ -188,9 +201,9 @@
     if (IT.mailOk(w)) { if (w.mail.queue > 4) w.mail.queue = Math.floor(w.mail.queue * 0.6); } else w.mail.queue += 2;
     S.st.mins++; S.st.down += IT.STATUS.reduce((a, s) => { const v = s[1](w); return a + (v === 'ok' ? 0 : v === 'perlahan' ? 0.3 : 1); }, 0) / IT.STATUS.length;
     emit('tick');
-    if (S.t >= LATE) Sim.endDay();
+    if (S.t >= LATE && !S.tut) Sim.endDay();
   };
-  Sim.canEnd = () => S.t >= CLOSE || (!S.sched.length && !S.tickets.some(live) && !S.jobs.length);
+  Sim.canEnd = () => !S.tut && (S.t >= CLOSE || (!S.sched.length && !S.tickets.some(live) && !S.jobs.length));
 
   Sim.endDay = () => {
     if (S.ended) return; S.ended = true; const w = S.w;

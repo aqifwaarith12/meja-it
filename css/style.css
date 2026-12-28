@@ -140,3 +140,28 @@ select,input:not([type=radio]){min-height:44px;background:#fff;border:1px solid 
   .dns>div{grid-template-columns:52px 1fr}.dns form{grid-column:1/3}.job{padding:7px 12px;gap:8px}.report{padding:12px}.report section{padding:22px 18px}.report dl{grid-template-columns:repeat(2,1fr)}.report h1{font-size:60px}.cover h1{font-size:68px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Bengkel 3D: menutup konsol sahaja, supaya tiket dan panggilan masih boleh dijawab */
+#lab{grid-area:2/1/4/3;z-index:3;background:var(--bg);display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 300px;min-height:0;min-width:0}#lab[hidden]{display:none}
+.lh{grid-column:1/3;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;background:var(--pan);border-bottom:1px solid var(--ln)}.lh h2{font-size:19px;font-weight:600;line-height:1.2}.lh p{color:var(--mut)}
+.lv{position:relative;min-height:0;min-width:0;overflow:hidden;background:#e2dfd3}.lv canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}.lv canvas:focus-visible{outline-offset:-3px}
+.ltag{position:absolute;left:0;top:0;pointer-events:none;background:var(--tape);color:var(--ink);font:600 16px/1 "Barlow Condensed",sans-serif;padding:6px 9px 5px;border-radius:2px;white-space:nowrap;box-shadow:0 1px 3px rgba(20,33,31,.35)}.ltag[hidden],.lhold[hidden],.lm[hidden]{display:none}
+.lm{position:absolute;left:12px;right:12px;top:12px;margin:0 auto;width:fit-content;max-width:min(560px,calc(100% - 24px));background:var(--ink);color:#fff;padding:9px 14px;border-radius:4px;pointer-events:none}.lm.bad{background:var(--bad)}
+.lhold{position:absolute;left:50%;bottom:76px;width:180px;height:12px;margin-left:-90px;background:rgba(20,33,31,.75);border-radius:3px;padding:3px;pointer-events:none}.lhold i{display:block;height:100%;width:0;background:var(--tape);border-radius:1px}
+.lc{position:absolute;right:12px;bottom:12px;display:flex;border:1px solid #81908c;border-radius:4px;overflow:hidden;background:var(--pan)}.lc button{min-height:44px;padding:0 12px;font-weight:500;font-size:14px}.lc button+button{border-left:1px solid var(--ln)}.lc button:hover{background:var(--sel)}
+.lp{overflow:auto;background:var(--pan);border-left:1px solid var(--ln);padding:14px 16px 20px}.lp h3{font-size:16px;font-weight:600;margin-bottom:8px}.lp h4{font-size:15px;font-weight:600;margin:18px 0 8px}
+.ls{list-style:decimal;padding-left:24px}.ls li{padding:6px 0 6px 4px;color:var(--mut)}.ls li::marker{font-variant-numeric:tabular-nums}.ls .now{color:var(--ink);font-weight:600;font-size:17px;line-height:1.3}.ls .now small{background:var(--tape);border-radius:2px;padding:1px 6px;font-size:13px;white-space:nowrap}.ls .ok>span{color:var(--ok)}.ls b{display:block;font-weight:400;color:var(--ink)}.ls .fault b{color:var(--bad);font-weight:600}
+.parts{display:flex;flex-wrap:wrap;gap:6px}.parts button{min-height:44px;padding:0 11px;background:#fff;border:1px solid var(--ln);border-radius:4px}.parts button:hover{border-color:var(--ink)}
+.job .b{min-height:44px}
+
+/* Tutorial */
+.coach{position:fixed;z-index:7;left:158px;bottom:16px;width:min(400px,calc(100vw - 24px));background:var(--pan);border:2px solid var(--ink);border-top:8px solid var(--tape);border-radius:5px;padding:12px 16px 14px;box-shadow:0 8px 24px rgba(20,33,31,.28)}.coach h2{font-size:19px;font-weight:600;line-height:1.2;margin:2px 0 4px}.coach .cn{color:var(--mut);font-size:14px;font-variant-numeric:tabular-nums}
+.cue{outline:4px solid var(--tape)!important;outline-offset:2px;box-shadow:0 0 0 8px var(--ink)!important}#top .cue{overflow:visible}
+#nav .cue{outline-offset:-4px;box-shadow:inset 0 0 0 8px var(--ink)!important}
+.coach.inlab{left:auto;right:12px;bottom:12px;width:352px}
+#coach:not(:empty)~#toasts{bottom:auto;top:74px}
+.how{counter-reset:n;display:grid;gap:10px}.how li{display:grid;grid-template-columns:140px minmax(0,1fr);gap:4px 14px}.how b{font-weight:600;counter-increment:n}.how b::before{content:counter(n) ". ";font-variant-numeric:tabular-nums}.how span b{counter-increment:none}.how span b::before{content:none}
+
+@media (max-width:1500px){#lab{grid-template:auto minmax(0,1fr) minmax(150px,38%)/minmax(0,1fr)}.lh{grid-column:1}.lp{border-left:0;border-top:1px solid var(--ln);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-content:start}.lp h3,.lp .acts{grid-column:1}.lp .ls{grid-column:1}.lp h4{grid-column:2;grid-row:1;margin:0 0 8px}.lp .parts{grid-column:2;grid-row:2/5;align-content:start}}
+@media (max-width:1099px){#lab{grid-area:nav/nav/jobs/jobs}[data-side=tiket] #lab{visibility:hidden}.coach{left:12px;bottom:66px}}
+@media (max-width:760px){.lp{display:block}.lp h4{margin:16px 0 8px}.lc button{padding:0 9px}.lc button:last-child{display:none}.lh{padding:8px 12px}.how li{grid-template-columns:minmax(0,1fr)}.job{flex-wrap:wrap}.coach{padding:10px 12px 12px}}

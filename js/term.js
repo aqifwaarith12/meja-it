@@ -29,7 +29,7 @@
     return { err: `Nama ${host} tidak dijumpai.` };
   }
   function alive(w, ip) {
-    const s = Object.values(w.srv).find(x => x.ip === ip); if (s) return s.on ? 1 : 0;
+    const s = Object.values(w.srv).find(x => x.ip === ip); if (s) return IT.srvUp(w, s.id) ? 1 : 0;
     const p = Object.values(w.pcs).find(x => IT.pcNet(w, x.id).ip === ip); if (p) return IT.pcNet(w, p.id).lan ? 2 : 0;
     if (ip.startsWith('10.')) return 0;
     if (ip.startsWith('192.168.')) return 0;
@@ -58,13 +58,13 @@
       case 'user': { const u = w.users[arg.toLowerCase()]; if (!u) return `Akaun tidak dijumpai. ID: ${Object.keys(w.users).join(', ')}`; return `${u.name} (${u.title})\nAktif        : ${u.active ? 'ya' : 'tidak'}\nDikunci      : ${u.locked ? 'ya' : 'tidak'}\nKata laluan  : ${u.pwOld ? 'tamat tempoh' : 'sah'}\nKumpulan     : ${u.groups.join(', ') || 'tiada'}\nLog masuk    : ${u.login}`; }
       case 'service': {
         const s = w.srv[up]; if (!s) return `Cara guna: service <pelayan>. Pelayan: ${Object.keys(w.srv).join(', ')}`;
-        if (!s.on) return `${up} tidak menjawab.`;
+        if (!IT.srvUp(w, up)) return `${up} tidak menjawab.`;
         if ((a[1] || '').toLowerCase() === 'restart') { const want = a.slice(2).join(' ').toLowerCase(), n = Object.keys(s.svc).find(x => x.toLowerCase() === want); if (!n) return `Perkhidmatan pada ${up}: ${Object.keys(s.svc).join(', ')}`; return IT.Sim.act('srv.svc', [up, n]) || `Memulakan semula ${n} pada ${up}. Siap dalam 2 minit.`; }
         return Object.entries(s.svc).map(([n, ok]) => `${ok ? 'BERJALAN' : 'BERHENTI'}  ${n}`).join('\n');
       }
-      case 'df': { const s = w.srv[up]; if (!s) return `Cara guna: df <pelayan>. Pelayan: ${Object.keys(w.srv).join(', ')}`; return `${up}: ${s.disk[0]} GB daripada ${s.disk[1]} GB digunakan (${Math.round(s.disk[0] / s.disk[1] * 100)}%)`; }
+      case 'df': { const s = w.srv[up]; if (!s) return `Cara guna: df <pelayan>. Pelayan: ${Object.keys(w.srv).join(', ')}`; if (!IT.srvUp(w, up)) return `${up} tidak menjawab.`; return `${up}: ${s.disk[0]} GB daripada ${s.disk[1]} GB digunakan (${Math.round(s.disk[0] / s.disk[1] * 100)}%)`; }
       case 'log': { if (w.srv[up]) return IT.srvLog(w, up).map(l => `[${l[0].toUpperCase()}] ${l[1]}`).join('\n'); if (w.pcs[up]) return IT.reach(w, up) ? IT.pcLog(w, up).map(l => `[${l[0].toUpperCase()}] ${l[1]}`).join('\n') : `${up} tidak boleh dicapai dari jauh.`; return 'Cara guna: log <pelayan atau PC>'; }
-      case 'port': { const s = w.sw[up]; if (!s) return `Cara guna: port <suis>. Suis: ${Object.keys(w.sw).join(', ')}`; if (!s.on) return `${up} tidak menjawab.`; return 'PORT  STATUS  VLAN   PoE    RALAT   PERANTI\n' + s.ports.filter(p => p.dev).map(p => `${String(p.n).padEnd(6)}${(p.on ? 'hidup' : 'mati').padEnd(8)}${String(p.vlan).padEnd(7)}${(p.poe ? 'ya' : 'tidak').padEnd(7)}${String(p.err).padEnd(8)}${p.dev}`).join('\n'); }
+      case 'port': { const s = w.sw[up]; if (!s) return `Cara guna: port <suis>. Suis: ${Object.keys(w.sw).join(', ')}`; if (!IT.swUp(s)) return `${up} tidak menjawab.`; return 'PORT  STATUS  VLAN   PoE    RALAT   PERANTI\n' + s.ports.filter(p => p.dev).map(p => `${String(p.n).padEnd(6)}${(p.on ? 'hidup' : 'mati').padEnd(8)}${String(p.vlan).padEnd(7)}${(p.poe ? 'ya' : 'tidak').padEnd(7)}${String(p.err).padEnd(8)}${p.dev}`).join('\n'); }
       default: return `Arahan "${cmd}" tidak dikenali. Taip help.`;
     }
   };

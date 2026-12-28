@@ -1,11 +1,13 @@
-/* Setiap tiket dijana banyak kali, disahkan benar-benar rosak, kemudian diselesaikan melalui tindakan permainan. */
+/* Setiap tiket dijana banyak kali, disahkan benar-benar rosak, kemudian diselesaikan melalui tindakan permainan.
+   Tanpa hujah: semua bahagian. Dengan hujah (tiket, santai, biasa atau sibuk): bahagian itu sahaja, supaya boleh dijalankan serentak. */
 'use strict';
 const path = require('path');
 ['world', 'actions', 'tickets', 'sim'].forEach(f => require(path.join(__dirname, '..', 'js', f + '.js')));
 const { Sim, TPL } = globalThis.IT, assert = require('assert');
 const idle = () => { let n = 0; while (Sim.get().jobs.length && n++ < 200) Sim.minute(); };
 let runs = 0; const skipped = {};
-for (const tpl of Object.values(TPL)) {
+const want = process.argv[2];
+for (const tpl of want && want !== 'tiket' ? [] : Object.values(TPL)) {
   let got = 0;
   for (let seed = 1; seed <= 40; seed++) {
     const S = Sim.create(6, 'biasa', seed * 7919); S.sched = [];
@@ -30,10 +32,10 @@ for (const tpl of Object.values(TPL)) {
   }
   assert(got > 0, tpl.id + ' tidak pernah muncul');
 }
-console.log(`${Object.keys(TPL).length} jenis tiket, ${runs} kes diselesaikan.`, skipped);
+if (runs) console.log(`${Object.keys(TPL).length} jenis tiket, ${runs} kes diselesaikan.`, skipped);
 
 // Main automatik sepanjang 12 hari: tiket diselesaikan mengikut tertib masuk
-for (const diff of ['santai', 'biasa', 'sibuk']) for (let seed = 1; seed <= 6; seed++) {
+for (const diff of ['santai', 'biasa', 'sibuk'].filter(d => !want || d === want)) for (let seed = 1; seed <= 6; seed++) {
   Sim.create(1, diff, seed * 104729); const S = Sim.get(); let total = 0; const grades = [];
   for (let d = 0; d < 12; d++) {
     let guard = 0;

@@ -11,34 +11,15 @@
   IT.viol = viol;
   const openT = (S, f) => S.tickets.some(t => t.state === 'buka' && f(t));
   const devFloor = (w, d) => { const x = IT.portOf(w, d); return x ? x.s.floor : 0; };
-  IT.PRICE = { 'Kabel LAN': 15, 'RAM 16GB': 220, 'Bekalan kuasa': 260, 'Toner': 310, 'Tetikus': 45, 'Papan kekunci': 80, 'Monitor': 620, 'Set kepala': 190, 'Telefon meja': 340, 'Laptop': 3400, 'Bateri UPS': 780 };
+  IT.PRICE = { 'Kabel LAN': 15, 'RAM 16GB': 220, 'Bekalan kuasa': 260, 'Toner': 310, 'Tetikus': 45, 'Papan kekunci': 80, 'Monitor': 620, 'Set kepala': 190, 'Telefon meja': 340, 'Laptop': 3400, 'Bateri UPS': 780,
+    'Bateri CMOS': 8, 'SSD 512GB': 240, 'Soket LAN': 18, 'Penggelek cetak': 95, 'Kord gagang': 20, 'Pusat akses': 690, 'Modul SFP': 180, 'Cakera pelayan': 850, 'PSU pelayan': 620 };
 
   /* ---- Pemeriksaan fizikal ---- */
   act('look', {
-    t: 3, lab: (w, d) => 'Periksa ' + d + ' di lokasi', at: (w, d) => d === 'BILIK' ? 0 : w.pcs[d] ? w.pcs[d].floor : devFloor(w, d),
+    t: 3, lab: (w, d) => 'Periksa ' + d + ' di lokasi', at: (w, d) => d === 'BILIK' || w.srv[d] ? 0 : w.sw[d] ? w.sw[d].floor : w.pcs[d] ? w.pcs[d].floor : devFloor(w, d),
     run(S, w, d) {
-      const x = IT.portOf(w, d), o = [];
-      if (d === 'BILIK') {
-        o.push(`suhu ${w.room.temp}°C`, `penyaman udara ${w.room.ac} ${w.room['ac' + w.room.ac] ? 'berjalan' : 'berhenti, air menitis'}`, w.room.upsOld ? 'lampu bateri UPS merah' : 'UPS hijau');
-      } else if (w.pcs[d]) {
-        const p = w.pcs[d];
-        if (!p.psu) o.push('tiada lampu kuasa walaupun plag baik, bekalan kuasa mati');
-        else if (!p.on) o.push('PC dimatikan');
-        if (!p.cable) o.push('klip kabel LAN patah dan wayarnya terkeluar');
-        if (p.stat) o.push(`tetapan IP ditulis manual: ${p.stat}`);
-        Object.entries(p.kit).forEach(([k, v]) => { if (v) o.push(`${k.toLowerCase()} rosak`); });
-        if (p.on && !o.length) o.push(IT.pcNet(w, d).link ? 'perkakasan kelihatan baik, lampu rangkaian menyala' : 'kabel baik tetapi lampu rangkaian padam');
-      } else if (d.startsWith('TEL-')) {
-        const e = w.ext[d.slice(4)];
-        o.push(!x.p.on || !x.p.poe || !x.s.on ? 'skrin gelap, tiada kuasa daripada kabel' : !e.hw ? 'skrin pecah dan butang tidak berfungsi' : e.hang ? 'skrin beku pada logo permulaan' : +x.p.vlan !== 20 ? 'skrin hidup tetapi tertulis "Tiada perkhidmatan"' : 'telefon hidup dan berdaftar');
-      } else if (w.prn[d]) {
-        const p = w.prn[d];
-        o.push(p.jam ? 'kertas tersangkut pada penggelek belakang' : p.toner <= 0 ? 'skrin meminta toner baharu' : 'pencetak sedia');
-      } else {
-        const g = w.aps[d] || w.cams[d] || w.doors[d];
-        o.push(!x.p.on || !x.p.poe || !x.s.on ? 'tiada lampu langsung, tiada kuasa' : g.hang ? 'lampu merah tetap, peranti beku' : 'lampu hijau');
-      }
-      S.seen[d] = o.join('. ') + '.';
+      const all = IT.inspect(w, d), bad = all.filter(x => x[2]);
+      S.seen[d] = (bad.length ? bad : all).map(x => x[1]).join('. ') + '.';
       return `${d}: ${S.seen[d]}`;
     }
   });
@@ -93,8 +74,9 @@
 
   /* ---- PC ---- */
   const pc = (id, t, lab, run, o) => act(id, Object.assign({ t, lab: (w, p) => `${lab}: ${p}`, at: far, run }, o));
+  const dead = (w, p) => !w.pcs[p].psu || w.pcs[p].loose;
   const needOn = (w, p) => w.pcs[p].on ? null : 'PC ini tidak hidup.';
-  pc('pc.restart', 3, 'Mulakan semula', (S, w, p) => { const x = w.pcs[p]; if (x.psu) x.on = true; x.procs = []; x.cpu = 11; return `${p} telah dimulakan semula.`; }, { pre: (w, p) => w.pcs[p].psu ? null : 'PC tidak bertindak balas. Tiada kuasa.' });
+  pc('pc.restart', 3, 'Mulakan semula', (S, w, p) => { const x = w.pcs[p]; if (x.psu) x.on = true; x.procs = []; x.cpu = 11; return `${p} telah dimulakan semula.`; }, { pre: (w, p) => dead(w, p) ? 'PC tidak bertindak balas. Tiada kuasa.' : null });
   act('pc.kill', { t: 1, at: far, lab: (w, p, n) => `Tamatkan ${n} pada ${p}`, run(S, w, p, n) { const x = w.pcs[p]; x.procs = x.procs.filter(q => q.n !== n); x.cpu = 12; if (w.net.hog === p) w.net.hog = null; return `${n} ditamatkan pada ${p}.`; } });
   pc('pc.clean', 4, 'Bersihkan fail sementara', (S, w, p) => { const d = w.pcs[p].disk; d[0] = Math.min(d[0], Math.round(d[1] * 0.55)); return `${p}: ruang bebas kini ${d[1] - d[0]} GB.`; }, { pre: needOn });
   act('pc.app', { t: 5, at: far, lab: (w, p, a) => `Kemas kini ${a} pada ${p}`, run(S, w, p, a) { w.pcs[p].apps[a] = IT.APPS[a]; return `${a} pada ${p} kini versi ${IT.APPS[a]}.`; } });
@@ -111,12 +93,18 @@
   pc('pc.image', 40, 'Pasang semula sistem', (S, w, p) => {
     Object.assign(w.pcs[p], { bad: false, procs: [], cpu: 11, skew: 0, stat: null, drv: true, on: true, disk: [92, 238], apps: Object.assign({}, IT.APPS) }); if (w.outbreak === p) w.outbreak = null;
     return `${p} dipasang semula daripada imej standard.`;
-  }, { pre: (w, p) => w.pcs[p].psu ? null : 'PC tiada kuasa.' });
+  }, { pre: (w, p) => dead(w, p) ? 'PC tiada kuasa.' : null });
   const site = { at: pcFloor };
-  pc('pc.cable', 4, 'Tukar kabel LAN', (S, w, p) => { w.pcs[p].cable = true; return `Kabel ${p} ditukar.`; }, { ...site, use: 'Kabel LAN' });
+  pc('pc.cable', 4, 'Tukar kabel LAN', (S, w, p) => { w.pcs[p].cable = true; return `Kabel ${p} ditukar.${w.pcs[p].jackBad ? ' Lampu rangkaian masih padam.' : ''}`; }, { ...site, use: 'Kabel LAN' });
   pc('pc.ram', 8, 'Tukar dan tambah RAM', (S, w, p) => { Object.assign(w.pcs[p], { ram: 32, mem: 38, bsod: 0, ramBad: false }); return `${p} kini 32 GB. Ujian memori lulus.`; }, { ...site, use: 'RAM 16GB' });
-  pc('pc.psu', 10, 'Tukar bekalan kuasa', (S, w, p) => { Object.assign(w.pcs[p], { psu: true, on: true }); return `${p} hidup semula.`; }, { ...site, use: 'Bekalan kuasa' });
-  ['Tetikus', 'Papan kekunci', 'Monitor', 'Set kepala'].forEach(k => pc('kit.' + k, 3, 'Ganti ' + k.toLowerCase(), (S, w, p) => { w.pcs[p].kit[k] = false; return `${k} pada ${p} diganti.`; }, { ...site, use: k }));
+  pc('pc.psu', 10, 'Tukar bekalan kuasa', (S, w, p) => { Object.assign(w.pcs[p], { psu: true, on: true, loose: false }); return `${p} hidup semula.`; }, { ...site, use: 'Bekalan kuasa' });
+  ['Tetikus', 'Papan kekunci', 'Monitor', 'Set kepala'].forEach(k => pc('kit.' + k, 3, 'Ganti ' + k.toLowerCase(), (S, w, p) => { w.pcs[p].kit[k] = false; if (k === 'Monitor') w.pcs[p].noVideo = false; return `${k} pada ${p} diganti.`; }, { ...site, use: k }));
+  pc('pc.plug', 2, 'Kemaskan kabel kuasa', (S, w, p) => { const x = w.pcs[p]; x.loose = false; if (!x.psu) return `Kabel kuasa ${p} dikemaskan, tetapi PC masih mati.`; x.on = true; return `Kabel kuasa ${p} dikemaskan. PC hidup.`; }, site);
+  pc('pc.video', 2, 'Kemaskan kabel video', (S, w, p) => { w.pcs[p].noVideo = false; return w.pcs[p].kit.Monitor ? `Kabel video ${p} dikemaskan, tetapi monitor masih rosak.` : `Kabel video ${p} dikemaskan. Monitor memaparkan gambar.`; }, site);
+  pc('pc.fan', 8, 'Bersihkan kipas dan habuk', (S, w, p) => { Object.assign(w.pcs[p], { hot: false, cpu: 13 }); return `Penyejuk ${p} dibersihkan. Suhu CPU kini 49°C.`; }, site);
+  pc('pc.cmos', 5, 'Tukar bateri CMOS', (S, w, p) => { w.pcs[p].cmosBad = false; return `Bateri CMOS ${p} ditukar.${w.pcs[p].skew ? ' Jamnya masih perlu disegerakkan.' : ''}`; }, { ...site, use: 'Bateri CMOS' });
+  pc('pc.ssd', 20, 'Klon dan tukar SSD', (S, w, p) => { Object.assign(w.pcs[p], { ssdBad: false, disk: [Math.min(w.pcs[p].disk[0], 180), 512] }); return `Data ${p} diklon ke SSD baharu. Semakan cakera lulus.`; }, { ...site, use: 'SSD 512GB' });
+  pc('pc.jack', 9, 'Ganti soket LAN dinding', (S, w, p) => { w.pcs[p].jackBad = false; return `Soket dinding ${p} diganti. Lapan wayar lulus ujian.`; }, { ...site, use: 'Soket LAN' });
   user('pc.deploy', 15, 'Sediakan laptop', (S, w, u) => {
     const x = w.users[u], s = w.sw[IT.swId(x.floor)], n = s.ports.slice(0, 8).findIndex(p => !p.dev) + 1;
     const p = IT.makePc(w, x, n, ++w.pcNum); return `${p.id} dan telefon ${x.ext} dipasang untuk ${x.name}.`;
@@ -125,21 +113,24 @@
   /* ---- Pencetak ---- */
   act('prn.jam', { t: 5, at: (w, p) => w.prn[p].floor, lab: (w, p) => 'Buang kertas tersangkut: ' + p, run(S, w, p) { w.prn[p].jam = false; return `Laluan kertas ${p} dibersihkan.`; } });
   act('prn.toner', { t: 4, use: 'Toner', at: (w, p) => w.prn[p].floor, lab: (w, p) => 'Tukar toner: ' + p, run(S, w, p) { w.prn[p].toner = 100; return `Toner ${p} ditukar.`; } });
+  act('prn.roller', { t: 6, use: 'Penggelek cetak', at: (w, p) => w.prn[p].floor, lab: (w, p) => 'Tukar penggelek kertas: ' + p, run(S, w, p) { w.prn[p].worn = false; return `Penggelek ${p} ditukar. Kertas ditarik sehelai demi sehelai.`; } });
   act('prn.clear', { t: 1, lab: (w, p) => 'Kosongkan giliran cetak: ' + p, run(S, w, p) { Object.assign(w.prn[p], { stuck: false, q: 0 }); return `Giliran ${p} dikosongkan.`; } });
 
   /* ---- Rangkaian ---- */
-  const portAct = (id, lab, f) => act(id, { t: 1, lab: (w, s, n) => `${lab} ${s} port ${n}`, run(S, w, s, n, v) { return f(w.sw[s].ports[n - 1], s, n, v); }, pre: (w, s) => w.sw[s].on ? null : 'Suis tidak menjawab.' });
+  const portAct = (id, lab, f) => act(id, { t: 1, lab: (w, s, n) => `${lab} ${s} port ${n}`, run(S, w, s, n, v) { return f(w.sw[s].ports[n - 1], s, n, v); }, pre: (w, s) => IT.swUp(w.sw[s]) ? null : 'Suis tidak menjawab.' });
   portAct('port.on', 'Hidup/matikan', (p, s, n) => { p.on = !p.on; if (!p.on) p.err = 0; return `${s} port ${n} kini ${p.on ? 'hidup' : 'mati'}.`; });
   portAct('port.poe', 'Tukar PoE', (p, s, n) => { p.poe = !p.poe; return `${s} port ${n}: PoE ${p.poe ? 'hidup' : 'mati'}.`; });
   portAct('port.vlan', 'Tukar VLAN', (p, s, n, v) => { p.vlan = +v; return `${s} port ${n} kini VLAN ${v} (${IT.VLAN[v]}).`; });
   act('sw.restart', {
-    t: 3, lab: (w, s) => 'Mulakan semula suis ' + s, at: (w, s) => w.sw[s].on ? null : w.sw[s].floor,
-    begin(S, w, s) { w.sw[s].on = false; }, run(S, w, s) { w.sw[s].on = true; return `${s} hidup semula.`; }
+    t: 3, lab: (w, s) => 'Mulakan semula suis ' + s, at: (w, s) => IT.swUp(w.sw[s]) ? null : w.sw[s].floor,
+    begin(S, w, s) { w.sw[s].on = false; }, run(S, w, s) { w.sw[s].on = true; return w.sw[s].sfpBad ? `${s} hidup semula, tetapi lampu uplink masih padam.` : `${s} hidup semula.`; }
   });
-  act('ap.restart', { t: 2, lab: (w, a) => 'Mulakan semula ' + a, run(S, w, a) { if (!IT.wired(w, a, true)) return `${a} masih tidak menjawab. Ia tidak menerima kuasa.`; w.aps[a].hang = false; return `${a} hidup semula.`; } });
+  act('sw.sfp', { t: 5, use: 'Modul SFP', at: (w, s) => w.sw[s].floor, lab: (w, s) => 'Tukar modul SFP uplink ' + s, run(S, w, s) { w.sw[s].sfpBad = false; return `Modul uplink ${s} ditukar. ${w.sw[s].on ? 'Aras itu bersambung semula.' : 'Suisnya masih mati.'}`; } });
+  act('ap.restart', { t: 2, lab: (w, a) => 'Mulakan semula ' + a, run(S, w, a) { if (!IT.wired(w, a, true)) return `${a} masih tidak menjawab. Semak kuasa dan suisnya.`; w.aps[a].hang = false; if (w.aps[a].dead) return `${a} masih tidak menjawab walaupun portnya membekalkan kuasa.`; return `${a} hidup semula.`; } });
+  act('ap.new', { t: 8, use: 'Pusat akses', at: (w, a) => w.aps[a].floor, lab: (w, a) => 'Ganti pusat akses ' + a, run(S, w, a) { Object.assign(w.aps[a], { dead: false, hang: false }); return `${a} diganti. Tetapan Wi-Fi disalin daripada pengawal.`; } });
   act('ap.ch', { t: 1, lab: (w, a) => 'Tukar saluran ' + a, run(S, w, a, c) { w.aps[a].ch = +c; return `${a} kini pada saluran ${c}.`; } });
-  act('dhcp.size', { t: 2, lab: () => 'Besarkan skop DHCP', run(S, w) { const d = w.net.dhcp; d.size += 40; giveIp(w); return `Skop Data kini ${d.size} alamat.`; } });
-  act('dhcp.lease', { t: 2, lab: () => 'Pendekkan tempoh sewaan DHCP', run(S, w) { const d = w.net.dhcp; d.lease = 2; d.used = Math.min(d.used, 47); giveIp(w); return 'Sewaan kini 2 jam. Alamat peranti yang sudah tiada dikosongkan.'; } });
+  act('dhcp.size', { t: 2, lab: () => 'Besarkan skop DHCP', run(S, w) { const d = w.net.dhcp; d.size += 40; if (IT.svc(w, 'DC01', 'DHCP')) giveIp(w); return `Skop Data kini ${d.size} alamat.`; } });
+  act('dhcp.lease', { t: 2, lab: () => 'Pendekkan tempoh sewaan DHCP', run(S, w) { const d = w.net.dhcp; d.lease = 2; d.used = Math.min(d.used, 47); if (IT.svc(w, 'DC01', 'DHCP')) giveIp(w); return 'Sewaan kini 2 jam. Alamat peranti yang sudah tiada dikosongkan.'; } });
   const giveIp = w => Object.values(w.pcs).forEach((p, i) => { if (!p.ip) p.ip = `10.10.10.${150 + i}`; });
   act('dns.set', { t: 2, lab: (w, n) => 'Ubah rekod DNS ' + n, pre: (w, n, v) => (v || '').trim() ? null : 'Isi nilai rekod dahulu.', run(S, w, n, v) { w.dns[n].val = v.trim(); return `Rekod ${n} kini ${v.trim()}.`; } });
   act('isp.use', { t: 1, lab: (w, i) => 'Alih internet ke talian ' + w.net.isp[i].name, run(S, w, i) { w.net.wan = i; return `Trafik internet kini melalui ${w.net.isp[i].name}.`; } });
@@ -153,14 +144,14 @@
   act('vpn.cert', { t: 4, lab: () => 'Perbaharui sijil VPN', run(S, w) { w.net.vpnCert = 365; return 'Sijil VPN sah 365 hari.'; } });
 
   /* ---- Pelayan ---- */
-  const srvOn = (w, s) => w.srv[s].on ? null : 'Pelayan tidak menjawab.';
+  const srvOn = (w, s) => IT.srvUp(w, s) ? null : 'Pelayan tidak menjawab.';
   act('srv.svc', {
     t: 2, lab: (w, s, n) => `Mulakan semula ${n} pada ${s}`, pre: srvOn, begin(S, w, s, n) { w.srv[s].svc[n] = false; },
-    run(S, w, s, n) { if (IT.full(w.srv[s].disk)) return `${n} gagal bermula: cakera ${s} penuh.`; w.srv[s].svc[n] = true; return `${n} berjalan pada ${s}.`; }
+    run(S, w, s, n) { if (IT.full(w.srv[s].disk)) return `${n} gagal bermula: cakera ${s} penuh.`; w.srv[s].svc[n] = true; if (n === 'DHCP' && w.net.dhcp.used < w.net.dhcp.size) giveIp(w); return `${n} berjalan pada ${s}.`; }
   });
   act('srv.boot', {
     t: 5, lab: (w, s) => 'Mulakan semula pelayan ' + s, begin(S, w, s) { w.srv[s].on = false; },
-    run(S, w, s) { const x = w.srv[s]; x.on = true; x.procs = []; x.cpu = 18; if (!IT.full(x.disk)) Object.keys(x.svc).forEach(k => { x.svc[k] = true; }); return `${s} hidup semula.`; }
+    run(S, w, s) { const x = w.srv[s]; x.on = true; x.procs = []; x.cpu = 18; if (!IT.full(x.disk)) Object.keys(x.svc).forEach(k => { x.svc[k] = true; }); if (s === 'DC01' && w.net.dhcp.used < w.net.dhcp.size) giveIp(w); return x.unplug ? `${s} hidup semula, tetapi masih tidak dapat dicapai melalui rangkaian.` : `${s} hidup semula.`; }
   });
   act('srv.kill', { t: 1, lab: (w, s, n) => `Tamatkan ${n} pada ${s}`, run(S, w, s, n) { const x = w.srv[s]; x.procs = x.procs.filter(p => p.n !== n); x.cpu = 22; return `${n} ditamatkan. CPU ${s} kembali normal.`; } });
   act('srv.clean', { t: 5, lab: (w, s) => 'Kosongkan log lama ' + s, pre: srvOn, run(S, w, s) { const x = w.srv[s], g = Math.min(x.junk, x.disk[0]); x.disk[0] -= g; x.junk = 0; return g ? `${s}: ${g} GB dibebaskan.` : `${s}: tiada log lama untuk dibuang.`; } });
@@ -172,6 +163,16 @@
   });
   act('srv.plan', { t: 1, lab: (w, s) => 'Jadualkan kemas kini malam ini: ' + s, pre: srvOn, run(S, w, s) { if (!w.srv[s].snap) viol(S, 'PERUBAHAN', `Kemas kini ${s} dijadualkan tanpa snapshot.`); w.srv[s].plan = true; return `${s} akan dikemas kini pada 23:00.`; } });
   act('srv.cert', { t: 4, lab: () => 'Perbaharui sijil SSL laman web', run(S, w) { w.srv.WEB01.cert = 90; return 'Sijil SSL baharu dipasang, sah 90 hari.'; } });
+  act('srv.hdd', {
+    t: 6, use: 'Cakera pelayan', at: () => 0, lab: (w, s, b) => `Tukar cakera bay ${b} pada ${s}`,
+    run(S, w, s, b) {
+      if (+b === w.srv[s].diskBad) { w.srv[s].diskBad = 0; return `Cakera bay ${b} pada ${s} diganti. RAID sedang membina semula.`; }
+      viol(S, 'PERKAKASAN', `Cakera bay ${b} pada ${s} dicabut sedangkan ia masih sihat.`); return `Bay ${b} pada ${s} sebenarnya sihat. RAID kini lebih berisiko.`;
+    }
+  });
+  act('srv.psu', { t: 4, use: 'PSU pelayan', at: () => 0, lab: (w, s) => 'Tukar bekalan kuasa 2 pada ' + s, run(S, w, s) { w.srv[s].psuBad = false; return `${s} kembali menggunakan dua bekalan kuasa.`; } });
+  act('srv.cable', { t: 3, at: () => 0, lab: (w, s) => 'Kemaskan kabel rangkaian ' + s, run(S, w, s) { w.srv[s].unplug = false; return `Kabel rangkaian ${s} dicucuk sehingga berbunyi klik.`; } });
+  act('room.drain', { t: 6, at: () => 0, lab: () => 'Kosongkan dulang air penyaman udara', run(S, w) { w.room.leak = false; return 'Dulang dikosongkan dan paip salirannya tidak lagi tersumbat.'; } });
   act('room.ac', { t: 2, lab: w => 'Hidupkan penyaman udara ' + (w.room.ac === 'A' ? 'B' : 'A'), run(S, w) { w.room.ac = w.room.ac === 'A' ? 'B' : 'A'; return `Penyaman udara ${w.room.ac} berjalan.`; } });
   act('room.call', { t: 3, cost: 350, lab: () => 'Panggil kontraktor penyaman udara', run(S, w) { w.room.acA = w.room.acB = true; return 'Kontraktor membaiki unit yang rosak.'; } });
   act('room.ups', { t: 12, use: 'Bateri UPS', at: () => 0, lab: () => 'Tukar bateri UPS', run(S, w) { w.room.upsOld = false; w.room.ups = 100; return 'Bateri UPS ditukar. Ujian kendiri lulus.'; } });
@@ -195,7 +196,8 @@
   /* ---- Telefon ---- */
   const ext = (id, t, lab, run, o) => act(id, Object.assign({ t, lab: (w, e) => `${lab} ${e}`, run }, o));
   ext('ext.restart', 2, 'Mulakan semula telefon', (S, w, e) => { if (!IT.wired(w, 'TEL-' + e, true)) return `Telefon ${e} tidak menerima kuasa.`; w.ext[e].hang = false; return IT.extReg(w, e) ? `Telefon ${e} berdaftar.` : `Telefon ${e} hidup tetapi tidak berdaftar.`; });
-  ext('ext.new', 5, 'Ganti telefon meja', (S, w, e) => { Object.assign(w.ext[e], { hw: true, hang: false }); return `Telefon ${e} diganti.`; }, { at: (w, e) => w.ext[e].floor, use: 'Telefon meja' });
+  ext('ext.new', 5, 'Ganti telefon meja', (S, w, e) => { Object.assign(w.ext[e], { hw: true, hang: false, cordBad: false }); return `Telefon ${e} diganti.`; }, { at: (w, e) => w.ext[e].floor, use: 'Telefon meja' });
+  ext('ext.cord', 3, 'Tukar kord gagang', (S, w, e) => { w.ext[e].cordBad = false; return `Kord gagang ${e} ditukar. Suara jelas.`; }, { at: (w, e) => w.ext[e].floor, use: 'Kord gagang' });
   ext('ext.fwd', 1, 'Matikan pemajuan panggilan', (S, w, e) => { w.ext[e].fwd = null; return `Panggilan ke ${e} tidak lagi dimajukan.`; });
   ext('ext.dnd', 1, 'Matikan mod jangan ganggu', (S, w, e) => { w.ext[e].dnd = false; return `Sambungan ${e} boleh menerima panggilan.`; });
   ext('ext.pin', 1, 'Tetapkan semula PIN mel suara', (S, w, e) => { w.ext[e].pin = true; return `PIN sementara mel suara ${e} dibuat.`; });
@@ -218,6 +220,8 @@
   /* ---- Bangunan dan stor ---- */
   act('door.restart', { t: 2, lab: (w, d) => 'Mulakan semula pengawal ' + d, run(S, w, d) { if (!IT.wired(w, d, true)) return `${d} tidak menerima kuasa.`; w.doors[d].hang = false; return `${d} berfungsi semula.`; } });
   act('cam.restart', { t: 2, lab: (w, c) => 'Mulakan semula ' + c, run(S, w, c) { if (!IT.wired(w, c, true)) return `${c} tidak menerima kuasa.`; w.cams[c].hang = false; return `${c} dalam talian.`; } });
+  act('cam.clean', { t: 4, at: (w, c) => w.cams[c].floor, lab: (w, c) => 'Bersihkan kanta ' + c, run(S, w, c) { w.cams[c].dirty = false; return `Kanta ${c} dibersihkan. Gambar jelas.`; } });
+  act('door.align', { t: 5, at: (w, d) => w.doors[d].floor, lab: (w, d) => 'Laraskan plat magnet ' + d, run(S, w, d) { w.doors[d].loose = false; return `Plat magnet ${d} sejajar. Pintu mengunci semula.`; } });
   act('nvr.keep', { t: 2, lab: () => 'Tetapkan simpanan rakaman', run(S, w, d) { w.nvr.keep = +d; w.nvr.disk[0] = Math.min(w.nvr.disk[0], +(d * 0.18).toFixed(1)); if (+d < 30) viol(S, 'REKOD', 'Rakaman CCTV disimpan kurang daripada 30 hari, di bawah polisi syarikat.'); return `Rakaman kini disimpan ${d} hari.`; } });
   act('nvr.disk', { t: 8, cost: 650, at: () => 0, lab: () => 'Tambah cakera perakam CCTV', run(S, w) { w.nvr.disk[1] += 6; return `Perakam kini ${w.nvr.disk[1]} TB.`; } });
   act('buy', { t: 30, price: (w, k) => IT.PRICE[k], lab: (w, k) => 'Tempahan stor: ' + k, run(S, w, k) { w.stock[k]++; return `${k} sampai di stor. Baki ${w.stock[k]}.`; } });
