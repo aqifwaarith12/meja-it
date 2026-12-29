@@ -47,5 +47,5 @@
     return `<div class="scene"><svg viewBox="20 -4 1080 546" role="group" aria-label="Keratan rentas pejabat Wau Biru Logistik"><circle class="sun" cx="${120 + p * 640}" cy="${46 - Math.sin(p * Math.PI) * 30}" r="13"/><rect class="roof" x="30" y="58" width="1062" height="12"/><text class="sign" x="560" y="50">WAU BIRU LOGISTIK</text>${wau}${g}</svg></div>`;
   };
   IT.statusBoard = S => `<ul class="board" aria-label="Papan status">${IT.STATUS.map(([n, f]) => { const v = f(S.w); return `<li class="${v === 'ok' ? 'ok' : v === 'perlahan' ? 'warn' : 'bad'}"><b>${n}</b><span>${v === 'ok' ? 'berfungsi' : v}</span></li>`; }).join('')}</ul>`;
-  IT.V.pejabat = S => `<div class="ph"><h2>Pejabat</h2><p>Tekan orang, pencetak, suis atau pelayan untuk membukanya</p></div>` + IT.scene(S) + IT.statusBoard(S);
+  IT.V.pejabat = S => `<div class="ph"><h2>Pejabat</h2><p>Tekan orang, pencetak, suis atau pelayan untuk membukanya</p></div>` + (IT.questStrip ? IT.questStrip(S) : '') + IT.scene(S) + IT.statusBoard(S);
 })(typeof window !== 'undefined' ? window : globalThis);

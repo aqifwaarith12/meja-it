@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const IT = window.IT, Sim = IT.Sim, V = IT.V, esc = IT.esc, tag = IT.tag, Snd = IT.Sound, Lab = IT.Lab, $ = s => document.querySelector(s);
-  const KEY = 'meja-it-v1', NAV = [['pejabat', 'Pejabat'], ['peranti', 'Peranti'], ['akaun', 'Akaun'], ['rangkaian', 'Rangkaian'], ['pelayan', 'Pelayan'], ['storan', 'Storan'], ['telefon', 'Telefon'], ['emel', 'E-mel'], ['bangunan', 'Bangunan'], ['keselamatan', 'Keselamatan'], ['stor', 'Stor'], ['terminal', 'Terminal'], ['manual', 'Panduan']];
+  const KEY = 'meja-it-v1', NAV = [['pejabat', 'Pejabat'], ['semakan', 'Semakan'], ['peranti', 'Peranti'], ['akaun', 'Akaun'], ['rangkaian', 'Rangkaian'], ['pelayan', 'Pelayan'], ['storan', 'Storan'], ['telefon', 'Telefon'], ['emel', 'E-mel'], ['bangunan', 'Bangunan'], ['keselamatan', 'Keselamatan'], ['stor', 'Stor'], ['terminal', 'Terminal'], ['manual', 'Panduan']];
   const ui = { screen: 'mula', view: 'pejabat', st: {}, tid: null, side: 'konsol', speed: 1, diff: 'biasa', toasts: [], hist: [], hi: 0 };
   const view = () => ui.st[ui.view] = ui.st[ui.view] || {};
   const PRI = ['', 'Kritikal', 'Tinggi', 'Sederhana', 'Rendah'];
@@ -48,6 +48,7 @@
     const S = Sim.get(), r = S.report, nx = IT.nextLevel(S.xp);
     return `<main class="report"><section><p class="day">Hari ${r.day} tamat</p><h1>Gred ${r.grade}</h1><p class="lead">${{ A: 'Kerja kemas. Pejabat berjalan lancar.', B: 'Hari yang baik, dengan sedikit ruang untuk lebih pantas.', C: 'Kerja siap, tetapi ada yang menunggu terlalu lama.', D: 'Ramai yang kecewa hari ini. Semak semula tiket yang lewat.', E: 'Pengurus mahu berbincang. Cuba ulang hari ini.' }[r.grade]}</p>
       <dl><div><dt>Tiket selesai</dt><dd>${r.closed}</dd></div><div><dt>Masih terbuka</dt><dd>${r.open}</dd></div><div><dt>Dalam SLA</dt><dd>${r.sla}%</dd></div><div><dt>Kepuasan</dt><dd>${r.csat}%</dd></div><div><dt>Sistem hidup</dt><dd>${r.up}%</dd></div><div><dt>Panggilan terlepas</dt><dd>${r.missed}</dd></div></dl>
+      ${r.chk && r.chk[1] ? `<p><b>Semakan harian ${r.chk[0]} daripada ${r.chk[1]}.</b> ${r.chk[0] === r.chk[1] ? `Rutin lengkap ${r.streak} hari berturut-turut.` : 'Rekod berturut-turut bermula semula esok.'}</p>` : ''}
       <h2>Pelanggaran amalan</h2>${r.viol.length ? `<ul class="plain">${r.viol.map(v => `<li>${esc(v)}</li>`).join('')}</ul>` : '<p>Tiada. Rekod audit bersih.</p>'}
       <p><b>${IT.level(S.xp)}</b>, ${S.xp} mata (+${r.xp} hari ini).${nx ? ` ${nx[0] - S.xp} mata lagi ke ${nx[1]}.` : ''}</p>
       <div class="acts"><button class="b main" data-u="esok">Mula Hari ${r.day + 1}: ${IT.DAYINFO[Math.min(5, r.day + 1)]}</button>${ui.canRedo() ? '<button class="b" data-u="ulang">Ulang hari ini</button>' : ''}<button class="b" data-u="menu">Menu utama</button></div></section></main>`;
@@ -64,7 +65,8 @@
       <div class="meter"><span>Kepuasan</span><b>${Math.round(S.csat)}%</b></div><div class="meter"><span>${IT.level(S.xp)}</span><b>${S.xp} mata</b></div><div class="meter wide"><span>Bajet</span><b>RM ${S.w.budget.toLocaleString('en')}</b></div>
       <div class="right"><button type="button" class="q" data-u="bunyi" aria-pressed="${!Snd.muted()}">${Snd.muted() ? 'Bunyi mati' : 'Bunyi hidup'}</button>${Sim.canEnd() ? `<button type="button" class="b main" data-u="tamat">Tamat syif${open ? ` (${open} terbuka)` : ''}</button>` : '<button type="button" class="q" data-u="menu">Menu</button>'}</div>`;
   }
-  const jobsBar = () => { const S = Sim.get(); return S.jobs.length ? S.jobs.map(j => { const wait = j.floor !== undefined && !j.on, lab = j.arr && !j.hand && Lab.can(j); return `<div class="job"><span>${esc(j.label)}${j.floor !== undefined ? `, ${IT.FLOORS[j.floor]}` : ''}</span><span class="bar"><i style="width:${wait ? 0 : Math.round((1 - j.left / j.total) * 100)}%"></i></span><span class="num">${wait ? 'menunggu giliran' : j.hand ? 'dalam bengkel 3D' : j.left + ' min'}</span>${lab ? '<button type="button" class="b" data-u="bengkel">Buat sendiri dalam 3D</button>' : ''}</div>`; }).join('') : ''; };
+  const callBar = S => S.call && ui.view !== 'semakan' ? `<div class="job"><span>${S.call.state === 'cakap' ? 'Dalam panggilan' : S.call.state === 'dail' ? 'Mendail' : 'Panggilan tidak bersambung'}: ${esc(S.w.users[S.call.u].name)}</span><button type="button" class="b" data-go="semakan">Kembali ke panggilan</button></div>` : '';
+  const jobsBar = () => { const S = Sim.get(); return callBar(S) + (S.jobs.length ? S.jobs.map(j => { const wait = j.floor !== undefined && !j.on, lab = j.arr && !j.hand && Lab.can(j); return `<div class="job"><span>${esc(j.label)}${j.floor !== undefined ? `, ${IT.FLOORS[j.floor]}` : ''}</span><span class="bar"><i style="width:${wait ? 0 : Math.round((1 - j.left / j.total) * 100)}%"></i></span><span class="num">${wait ? 'menunggu giliran' : j.hand ? 'dalam bengkel 3D' : j.left + ' min'}</span>${lab ? '<button type="button" class="b" data-u="bengkel">Buat sendiri dalam 3D</button>' : ''}</div>`; }).join('') : ''); };
 
   /* ---- Tiket ---- */
   const left = (S, t) => t.sla - (S.t - t.born);
@@ -77,7 +79,7 @@
   }
   function side() {
     const S = Sim.get(), open = S.tickets.filter(t => t.state === 'buka').sort((a, b) => a.pri - b.pri || left(S, a) - left(S, b)), t = Sim.find(ui.tid);
-    const list = `<div class="queue"><h2>Tiket <span class="num">${open.length} terbuka</span></h2>${open.map(x => `<button type="button" class="slip p${x.pri}${x === t ? ' on' : ''}" data-go="tiket:${x.id}"${x === t ? ' aria-current="true"' : ''}><span class="pr">P${x.pri}</span><span class="tx"><b>${esc(x.subj)}</b><small>#${x.id}, ${esc(whoName(S, x))}</small></span><span class="tm">${slaBar(S, x)}</span></button>`).join('') || `<p class="none">${S.tut ? 'Tiada tiket sekarang.' : S.sched.length ? 'Tiada tiket sekarang. Tiket seterusnya akan masuk sendiri. Guna 5x untuk mempercepat masa.' : 'Semua tiket hari ini selesai. Awak boleh tamatkan syif.'}</p>`}</div>`;
+    const list = `<div class="queue"><h2>Tiket <span class="num">${open.length} terbuka</span></h2>${open.map(x => `<button type="button" class="slip p${x.pri}${x === t ? ' on' : ''}" data-go="tiket:${x.id}"${x === t ? ' aria-current="true"' : ''}><span class="pr">P${x.pri}</span><span class="tx"><b>${esc(x.subj)}</b><small>#${x.id}, ${esc(whoName(S, x))}</small></span><span class="tm">${slaBar(S, x)}</span></button>`).join('') || `<p class="none">${S.tut ? 'Tiada tiket sekarang.' : S.sched.length ? 'Tiada tiket sekarang. Tiket seterusnya akan masuk sendiri. Gunakan masa ini untuk semakan harian, atau tekan 5x.' : IT.Rutin.full(S) || !S.quest.length ? 'Semua tiket hari ini selesai. Awak boleh tamatkan syif.' : 'Semua tiket selesai. Masih ada semakan harian sebelum awak tamatkan syif.'}</p>`}</div>`;
     return list + (t ? detail(S, t, open) : '');
   }
   function detail(S, t, open) {
@@ -105,7 +107,7 @@
     const S = Sim.get(), n = S.tickets.filter(t => t.state === 'buka').length, tut = S.tut && IT.tutStep(S, ui); Lab.coach = !!tut;
     app.dataset.side = ui.side;
     put($('#top'), topbar()); put($('#jobs'), jobsBar()); put($('#side'), side());
-    put($('#nav'), NAV.map(([k, l]) => `<button type="button" data-go="${k}"${ui.view === k ? ' aria-current="page"' : ''}>${l}</button>`).join(''));
+    put($('#nav'), NAV.map(([k, l]) => `<button type="button" data-go="${k}"${ui.view === k ? ' aria-current="page"' : ''}>${l}${k === 'semakan' && S.quest.length ? ` <span class="cnt">${IT.Rutin.progress(S).join('/')}</span>` : ''}</button>`).join(''));
     put($('#main'), V[ui.view](S, view()));
     put($('#ring'), S.ring ? `<div class="ringer" role="alert"><b>Telefon berdering</b><span>${esc(whoName(S, Sim.find(S.ring.id)))}</span><button type="button" class="b main" data-u="jawab">Jawab panggilan</button></div>` : '');
     put($('#swap'), `<button type="button" data-u="sisi:konsol" aria-pressed="${ui.side === 'konsol'}">Konsol</button><button type="button" data-u="sisi:tiket" aria-pressed="${ui.side === 'tiket'}">Tiket (${n})</button>`);
@@ -137,7 +139,7 @@
   function toast(x, bad) { const e = document.createElement('p'); e.className = bad ? 'bad' : ''; e.textContent = x; $('#toasts').append(e); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); setTimeout(() => e.remove(), 5200); }
 
   Sim.on((k, v) => {
-    if (k === 'toast') toast(v.x, v.bad); else if (k === 'ticket') { Snd.ticket(); toast(`Tiket baharu #${v.id}: ${v.subj}`); if (!Sim.find(ui.tid)) ui.tid = v.id; } else if (k === 'arrive') { if (Lab.auto()) setTimeout(() => { if (ui.screen === 'main' && Sim.get().jobs.includes(v)) enter(v); }, 0); } else if (k === 'ring') Snd.ring(); else if (k === 'ringstop') Snd.stop();
+    if (k === 'toast') toast(v.x, v.bad); else if (k === 'ticket') { Snd.ticket(); toast(`Tiket baharu #${v.id}: ${v.subj}`); if (!Sim.find(ui.tid)) ui.tid = v.id; } else if (k === 'mail') { Snd.ticket(); toast(`Balasan daripada ${v.reply[0]}.`); } else if (k === 'quest') Snd.ok(); else if (k === 'arrive') { if (Lab.auto()) setTimeout(() => { if (ui.screen === 'main' && Sim.get().jobs.includes(v)) enter(v); }, 0); } else if (k === 'ring') Snd.ring(); else if (k === 'ringstop') Snd.stop();
     else if (k === 'close') { if (v.rating > 2) Snd.ok(); else Snd.no(); } else if (k === 'nope') Snd.no(); else if (k === 'level') toast(`Naik pangkat: ${v}.`); else if (k === 'end') { Snd.stop(); ui.screen = 'tamat'; $('#toasts').replaceChildren(); save(); window.scrollTo(0, 0); }
     later();
   });
@@ -158,6 +160,7 @@
     if (Sim.get().tut) { ui.tutNew = true; draw(); }   // skrol di atas mungkin menyorokkan sasaran tutorial
   }
   function doAct(a, args) { const e = Sim.act(a, args); if (e) { toast(e, true); Snd.no(); } draw(); }
+  const tell = (e, then) => { if (e) { toast(e, true); Snd.no(); } else if (then) then(); };
   const args = v => v === '' ? [] : v.split('|');
   const learnt = () => { try { localStorage.setItem(KEY + '-tutorial', '1'); } catch (e) { /* mod peribadi */ } };
   const cmds = {
@@ -169,7 +172,9 @@
     latihan() { save(); Lab.close(); Sim.practice((Date.now() ^ 7919) | 0); Object.assign(ui, { screen: 'main', view: 'pejabat', st: {}, tid: null, side: 'tiket', speed: 1, tutAt: 0 }); Sim.spawn('kunci', 'portal'); acc = 0; draw(); },
     tutlagi() { Sim.get().tut++; draw(); }, tutsiap() { learnt(); ui.confirmNew = false; ui.screen = 'mula'; if (saved()) return draw(); cmds.baharu(1); },
     bengkel() { enter(Sim.get().jobs.find(j => j.arr && !j.hand && Lab.can(j))); }, auto3d() { Lab.toggle(); draw(); },
-    tanya: (t, i) => Sim.ask(t, i), sah: t => Sim.verify(t), lulus: t => Sim.approve(t), notis: t => Sim.announce(t), petunjuk: t => Sim.hint(t), siap: t => Sim.confirm(t), tolak: t => Sim.reject(t)
+    tanya: (t, i) => Sim.ask(t, i), sah: t => Sim.verify(t), lulus: t => Sim.approve(t), notis: t => Sim.announce(t), petunjuk: t => Sim.hint(t), siap: t => Sim.confirm(t), tolak: t => Sim.reject(t),
+    seru: u => tell(Sim.dial(u), () => { ui.view = 'semakan'; ui.side = 'konsol'; draw(); $('#main').scrollTop = 0; }), emelu: u => { const S = Sim.get(); if (S.call && S.call.u === u) Sim.hangup(); tell(Sim.mailUser(u)); }, cakap: k => Sim.talk(k), letak: () => Sim.hangup(), awal: u => tell(Sim.early(u)),
+    catat: (q, i) => Sim.record(q, i), draf: (q, i) => tell(Sim.draft(q, i)), baca: m => Sim.read(m), slot: (q, i) => Sim.choose(q, i)
   };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-u],[data-go],[data-tab],button[data-a]'); if (!b || b.disabled) return;

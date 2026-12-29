@@ -24,10 +24,52 @@
   const near = (w, u, q) => { const x = w.users[u]; return !q || `${x.name} ${x.pc} ${x.ext} ${x.dept}`.toLowerCase().includes(q.toLowerCase()); };
   const seen = (S, d) => S.seen[d] ? `<p class="seen"><b>Pemeriksaan di lokasi:</b> ${esc(S.seen[d])}</p>` : '';
   const TABS = IT.TABS = {
+    semakan: [['hari', 'Hari ini'], ['hubungi', 'Telefon dan e-mel'], ['peti', 'Peti masuk IT'], ['jadual', 'Jadual berkala']],
     peranti: [['pc', 'PC'], ['cetak', 'Pencetak']], rangkaian: [['peta', 'Peta'], ['suis', 'Suis'], ['wifi', 'Wi-Fi'], ['ip', 'IP dan DNS'], ['internet', 'Internet'], ['tembok', 'Tembok api'], ['vpn', 'VPN']],
     pelayan: [['srv', 'Pelayan'], ['bilik', 'Bilik pelayan']], storan: [['fail', 'Fail dikongsi'], ['awan', 'Awan'], ['sandaran', 'Sandaran']],
     telefon: [['sambungan', 'Sambungan'], ['luar', 'Talian luar'], ['menu', 'Menu suara'], ['kumpulan', 'Kumpulan dering'], ['rekod', 'Rekod panggilan']],
     emel: [['peti', 'Peti mel'], ['kuarantin', 'Kuarantin'], ['aliran', 'Aliran']], bangunan: [['kad', 'Kad akses'], ['alat', 'Pintu dan CCTV']], keselamatan: [['amaran', 'Amaran'], ['audit', 'Audit']], manual: [['main', 'Cara main'], ['fizikal', 'Kerja fizikal 3D'], ['it', 'Rujukan IT']]
+  };
+
+  /* ---------- Semakan berkala ---------- */
+  const ub = (u, label, o = {}) => `<button type="button" class="b ${o.c || ''}" data-u="${esc(u)}"${o.off ? ' disabled' : ''}>${esc(label)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</button>`;
+  const VIA = { ronda: 'Ronda', telefon: 'Telefon', emel: 'E-mel' };
+  const tape = S => { const [n, m] = IT.Rutin.progress(S); return `<span class="tape" role="img" aria-label="${n} daripada ${m} semakan siap">${Array.from({ length: m }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`; };
+  IT.questStrip = S => { if (!IT.Rutin || !(S.quest || []).length) return ''; const [n, m] = IT.Rutin.progress(S), un = S.mails.filter(x => x.reply && !x.read).length; return `<div class="qs"><b>Semakan hari ini</b>${tape(S)}<span class="num">${n} daripada ${m} siap${un ? `, ${un} balasan baharu` : ''}</span>${go('semakan:hari:', 'Buka semakan', 'b')}</div>`; };
+  function callBox(S) {
+    const c = S.call; if (!c) return ''; const u = S.w.users[c.u], old = (S.quest || []).some(q => q.c.old === c.u), n = c.asked.filter(k => k !== 'sulit' && k !== 'lama').length;
+    const line = c.log.map(l => `<p class="${l.me ? 'me' : 'usr'}">${esc(l.x)}</p>`).join('');
+    return `<section class="box callbox"><header><h3>${c.state === 'cakap' ? 'Dalam panggilan' : c.state === 'dail' ? 'Mendail' : 'Panggilan tidak bersambung'}: ${esc(u.name)}</h3>${tag(u.ext)}</header>`
+      + (c.state === 'dail' ? '<p class="none">Berdering. Panggilan bersambung sebaik satu minit permainan berlalu.</p>' : c.state === 'gagal' ? `<p>${esc(c.end)}</p>` : `<p class="none">${n} daripada 4 perkara kerja sudah ditanya.</p><div class="asks fixed">${(old ? [['lama', 'Masalah hari itu betul-betul dah selesai?']] : []).concat(IT.TOPICS).map(t => `<button type="button" class="ask" data-u="cakap:${t[0]}"${c.asked.includes(t[0]) ? ' disabled' : ''}>${esc(t[1])}</button>`).join('')}</div><div class="chat">${line}</div>`)
+      + acts(c.state === 'cakap' && ub('awal:' + c.u, 'Buka tiket daripada panggilan ini', { off: !!c.tk }), c.state === 'gagal' && ub('emelu:' + c.u, 'Hantar e-mel'), ub('letak', c.state === 'cakap' ? 'Tamatkan panggilan' : 'Tutup', { c: c.state === 'cakap' ? 'main' : '' })) + '</section>';
+  }
+  const person = (S, u, ok) => { const x = S.w.users[u], wait = S.mails.some(m => m.u === u && m.day === S.day && !m.reply), got = S.mails.find(m => m.u === u && m.day === S.day && m.reply && !m.read);
+    return `<li>${ok ? st('ok', 'siap') : wait ? st('warn', 'menunggu balasan') : st('off', 'belum')}<span><b>${esc(x.name)}</b> ${esc(x.title)}, ${IT.FLOORS[x.floor]}</span>${ok ? '' : acts(ub('seru:' + u, 'Telefon', { off: !!S.call }), got ? ub('baca:' + got.id, 'Baca balasan', { c: 'main' }) : ub('emelu:' + u, 'E-mel', { off: wait, s: '14 hingga 30 min' }))}</li>`; };
+  function questBox(S, q) {
+    const c = IT.CHK[q.k], w = S.w, fin = q.state === 'siap', msg = q.msg && !fin ? `<p class="warnbox">${esc(q.msg)}</p>` : ''; let b = '';
+    if (fin) b = `<p>${esc(q.note || (c.via === 'telefon' ? `${q.c.us.length} orang dihubungi.` : 'Siap.'))} <span class="num">+${q.xp} mata, ${IT.clock(q.at)}</span></p>`;
+    else if (c.via === 'ronda') { const r = c.read(w); b = `<p><b>${esc(r.q)}</b></p>` + acts(go(c.go[0], esc(c.go[1]), 'b')) + `<div class="acts opts" role="group" aria-label="Catat bacaan">${r.opts.map((o, i) => ub(`catat:${q.id}:${i}`, o)).join('')}</div>`; }
+    else if (c.via === 'telefon') b = `<ul class="people">${q.c.us.map(u => person(S, u, q.c.ok.includes(u))).join('')}</ul>`;
+    else if (q.state === 'baru') b = `<p>Kepada: <code>${esc(c.to(w))}</code></p><details class="drafts"><summary>Pilih draf e-mel</summary>${q.c.o.filter(i => !q.off.includes(i)).map(i => { const d = c.drafts[i]; return `<div class="draft"><b>${esc(d[0])}</b><p>${esc(typeof d[1] === 'function' ? d[1](q.c) : d[1])}</p>${ub(`draf:${q.id}:${i}`, 'Hantar draf ini')}</div>`; }).join('')}</details>`;
+    else { const m = S.mails.find(x => x.quest === q.id); b = `<p>Kepada: <code>${esc(c.to(w))}</code></p>`;
+      if (q.state === 'menunggu') b += m && m.reply ? acts(ub('baca:' + m.id, 'Baca balasan', { c: 'main' })) : '<p class="none">E-mel dihantar. Menunggu balasan.</p>';
+      else b += `<div class="chat"><p class="usr"><small>${esc(w.users[q.from] ? w.users[q.from].name : q.from)}</small>${esc(q.reply)}</p></div>` + (c.pick ? `<p><b>${esc(c.pick.q)}</b></p><div class="acts opts">${c.pick.opts.map((o, i) => ub(`slot:${q.id}:${i}`, o, { off: q.off.includes('p' + i) })).join('')}</div>` : `<p><b>Tindakan:</b> ${esc(c.next(w, q.c))}</p>` + acts(go(c.go(w, q.c)[0], esc(c.go(w, q.c)[1]), 'b main'))); }
+    return `<section class="box quest${fin ? ' fin' : ''}"><header><h3><i class="tick" aria-hidden="true"></i>${esc(c.t)}</h3><span class="kind">${VIA[c.via]}, ${esc(c.rhythm[0].toLowerCase() + c.rhythm.slice(1))}</span></header>${fin ? '' : `<p class="why">${esc(c.why)}</p>`}${msg}${b}</section>`;
+  }
+  V.semakan = (S, s) => {
+    const w = S.w, t = s.tab || 'hari', un = S.mails.filter(m => m.reply && !m.read).length, h = head('Semakan', 'Cari masalah sebelum pengguna sempat melapor') + tabs('semakan', TABS.semakan.map(([k, x]) => [k, k === 'peti' && un ? `${x} (${un})` : x]), t) + callBox(S);
+    if (t === 'hari') {
+      if (!S.quest.length) return h + `<p class="none">${S.tut ? 'Semakan harian bermula selepas tutorial.' : 'Tiada semakan hari ini. Senarai baharu bermula esok pagi.'}</p>`;
+      const [n, m] = IT.Rutin.progress(S);
+      return h + `<div class="qhead">${tape(S)}<p><b>${n} daripada ${m} siap.</b> ${n === m ? `Rutin hari ini lengkap, ${S.streak} hari berturut-turut.` : `Siapkan semua sebelum syif tamat untuk bonus mata dan kepuasan.${S.streak ? ` Rekod sekarang ${S.streak} hari berturut-turut.` : ''}`}</p></div>` + S.quest.map(q => questBox(S, q)).join('');
+    }
+    if (t === 'hubungi') {
+      const list = search('semakan', s.q) + Object.values(w.users).filter(u => u.active && near(w, u.id, s.q)).map(u => row('semakan:hubungi', u.id, s.sel === u.id, esc(u.name), `${esc(u.dept)}, ${u.ext}`, S.quest.some(q => (q.c.us || []).includes(u.id) && !q.c.ok.includes(u.id)) ? st('warn', 'dalam senarai') : '')).join(''), u = w.users[s.sel];
+      return h + ld(list, u && `<div class="dh">${tag(u.ext)}<div><h3>${esc(u.name)}</h3><p>${esc(u.title)}, ${IT.FLOORS[u.floor]}</p></div></div>` + box('Hubungi', '<p>Telefon lebih cepat, tetapi awak perlu bertanya satu demi satu. E-mel dibalas kemudian dan menyebut semuanya sekali.</p>' + acts(ub('seru:' + u.id, 'Telefon', { c: 'main', off: !!S.call }), ub('emelu:' + u.id, 'Hantar e-mel semakan', { off: S.mails.some(m => m.u === u.id && m.day === S.day && !m.reply) }))));
+    }
+    if (t === 'peti') return h + (S.mails.length ? S.mails.slice().reverse().map(m => box(m.subj, `<p class="why">Kepada <code>${esc(m.to)}</code>, Hari ${m.day} ${IT.clock(m.t)}</p><p>${esc(m.body)}</p>` + (!m.reply ? '<p class="none">Belum dibalas.</p>' : !m.read ? acts(ub('baca:' + m.id, 'Baca balasan', { c: 'main' })) : `<div class="chat"><p class="usr"><small>${esc(m.reply[0])}</small>${esc(m.reply[1])}</p></div>` + (m.tk ? `<p class="none">Tiket #${m.tk} dibuka.</p>` : m.hot ? acts(ub('awal:' + m.u, 'Buka tiket daripada e-mel ini')) : '')), !m.reply ? st('off', 'menunggu') : m.read ? st('ok', 'dibaca') : st('warn', 'balasan baharu'))).join('') : '<p class="none">Belum ada e-mel dihantar. Pilih seseorang dalam tab Telefon dan e-mel, atau mulakan dari senarai Hari ini.</p>');
+    const when = c => { const n = IT.Rutin.nextDue(c, S.day); return n === 0 ? st('ok', 'hari ini') : n === 1 ? 'esok' : `${n} hari lagi, ${IT.DAYNAME[(S.day + n - 1) % 5 + 1]}`; };
+    return h + box('Jadual semakan', table(['Semakan', 'Cara', 'Kekerapan', 'Seterusnya'], Object.values(IT.CHK).map(c => [esc(c.t), VIA[c.via], esc(c.rhythm), when(c)]))) + '<p class="none">Hari dikira mengikut hari bekerja, Isnin hingga Jumaat.</p>';
   };
 
   /* ---------- Peranti ---------- */
@@ -222,7 +264,8 @@
     return h + '<div class="kb">' + box('Belajar sambil buat', '<p>Tutorial membimbing awak menyelesaikan dua tiket, termasuk satu pembaikan 3D. Syif sekarang disimpan dan boleh disambung dari menu utama.</p>' + acts('<button type="button" class="b main" data-u="latihan">Mula tutorial</button>'))
       + box('Satu tiket, dari mula hingga tamat', steps([['Tanya', 'Buka tiket dan tekan soalan. Siapa terkesan, bila bermula, apa yang berubah?'], ['Periksa', 'Buka peranti atau akaun itu. Baca status dan log. Jika tidak boleh dicapai dari jauh, tekan <b>Pergi periksa</b>.'], ['Baiki punca', 'Tekan tindakan yang betul. Setiap butang menunjukkan masanya. Kerja di lokasi dibuat satu demi satu.'], ['Sahkan', 'Tekan <b>Sahkan selesai</b>. Jika belum betul, pengguna akan beritahu apa yang masih gagal.']]))
       + box('Bila perlu lebih berhati-hati', dl([['Sahkan identiti', 'Sebelum menukar kata laluan atau dua langkah'], ['Minta kelulusan', 'Untuk folder sulit, zon khas dan VPN'], ['Tolak dan lapor', 'Untuk penyamaran, pancingan dan permintaan yang tidak diluluskan'], ['Notis gangguan', 'Apabila ramai terkesan, supaya laporan berulang berhenti'], ['Petunjuk', 'Tiga bagi setiap tiket. Setiap satu menolak mata']]))
+      + box('Semakan harian', steps([['Ronda', 'Buka panel yang disebut, baca nilainya, kemudian catat dalam <b>Semakan</b>.'], ['Telefon', 'Tanya keempat-empat perkara kerja. Jika pengguna menyebut masalah, tekan <b>Buka tiket</b>. Tiket awal mendapat masa lebih panjang dan 15 mata tambahan.'], ['E-mel', 'Pilih draf yang jelas dan selamat. Baca balasannya, kemudian buat tindakan yang diminta.'], ['Konsisten', 'Siapkan semua untuk bonus harian. Bonus bertambah setiap hari berturut-turut.']]) + '<p class="none">Setiap hari ada masalah kecil yang belum dilaporkan. Jika tidak ditemui, ia masuk sebagai tiket pada waktu petang. IT tidak pernah meminta kata laluan, melalui telefon atau e-mel.</p>')
       + box('Tahap keutamaan', table(['Tahap', 'Had SLA biasa', 'Contoh'], [['P1 Kritikal', '90 min', 'Satu pejabat tiada internet'], ['P2 Tinggi', '150 min', 'Seorang tidak boleh bekerja'], ['P3 Sederhana', '240 min', 'Pencetak bermasalah'], ['P4 Rendah', '360 min', 'Tetikus rosak']]) + '<p class="none">Kesukaran Santai menggandakan had ini. Sibuk mengurangkannya kepada tiga suku.</p>')
-      + box('Markah harian', dl([['Kepuasan', '45%'], ['Dalam SLA', '35%'], ['Sistem hidup', '20%'], ['Tolakan', '6 bagi setiap pelanggaran amalan, 2 bagi setiap tiket terbuka']])) + '</div>';
+      + box('Markah harian', dl([['Kepuasan', '45%'], ['Dalam SLA', '35%'], ['Sistem hidup', '20%'], ['Semakan lengkap', 'Tambah 5'], ['Tolakan', '6 bagi setiap pelanggaran amalan, 2 bagi setiap tiket terbuka']])) + '</div>';
   };
 })(typeof window !== 'undefined' ? window : globalThis);

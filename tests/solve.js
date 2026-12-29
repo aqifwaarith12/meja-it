@@ -2,7 +2,7 @@
    Tanpa hujah: semua bahagian. Dengan hujah (tiket, santai, biasa atau sibuk): bahagian itu sahaja, supaya boleh dijalankan serentak. */
 'use strict';
 const path = require('path');
-['world', 'actions', 'tickets', 'sim'].forEach(f => require(path.join(__dirname, '..', 'js', f + '.js')));
+['world', 'actions', 'tickets', 'sim', 'semakan'].forEach(f => require(path.join(__dirname, '..', 'js', f + '.js')));
 const { Sim, TPL } = globalThis.IT, assert = require('assert');
 const idle = () => { let n = 0; while (Sim.get().jobs.length && n++ < 200) Sim.minute(); };
 let runs = 0; const skipped = {};

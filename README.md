@@ -8,6 +8,10 @@ Main terus di https://aqifwaarith12.github.io/meja-it/ atau buka `index.html` da
 
 Tekan **Tutorial** di skrin mula untuk hari latihan ringkas. Semasa bermain, **Panduan** menerangkan cara main, kerja tangan dan asas IT.
 
+## Semakan harian
+
+Setiap hari ada senarai semakan ala quest: ronda sistem, telefon pengguna dan e-mel kepada kakitangan atau pembekal. Masalah kecil yang ditemui awal memberi masa lebih panjang dan mata bonus. Yang terlepas masuk sebagai tiket pada waktu petang. Siapkan semua semakan setiap hari untuk rekod berturut-turut.
+
 ## Bengkel 3D
 
 Kerja fizikal dibuat dengan tangan dalam bengkel 3D: buka PC dan tukar RAM, cari kertas tersangkut, tukar cakera pelayan, sambung lapan wayar soket dinding dan banyak lagi. Seret untuk memusing, tekan bahagian untuk bekerja, tahan untuk langkah yang bertanda. Setiap bahagian juga ada sebagai butang biasa, jadi papan kekunci sahaja sudah cukup.
@@ -30,6 +34,7 @@ Ada 100 jenis tiket. Simptom yang sama boleh datang daripada punca berbeza, jadi
 ```
 node tests/solve.js
 node tests/views.js
+node tests/semakan.js
 node tests/kerja.js
 ```
 

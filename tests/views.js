@@ -1,12 +1,12 @@
 /* Pastikan setiap langkah penyelesaian mempunyai butang, pilihan atau borang yang boleh dicapai pemain. */
 'use strict';
 const path = require('path'), assert = require('assert');
-['world', 'actions', 'tickets', 'sim', 'term', 'views'].forEach(f => require(path.join(__dirname, '..', 'js', f + '.js')));
+['world', 'actions', 'tickets', 'sim', 'semakan', 'term', 'views'].forEach(f => require(path.join(__dirname, '..', 'js', f + '.js')));
 const { Sim, TPL, V, TABS, esc, term } = globalThis.IT;
-const ITEMS = { peranti: w => Object.keys(w.pcs), akaun: w => Object.keys(w.users), pelayan: w => Object.keys(w.srv), telefon: w => Object.keys(w.ext), emel: w => Object.keys(w.users), bangunan: w => Object.keys(w.users), rangkaian: w => Object.values(w.sw).flatMap(s => s.ports.map(p => s.id + '|' + p.n)) };
+const ITEMS = { semakan: w => Object.keys(w.users), peranti: w => Object.keys(w.pcs), akaun: w => Object.keys(w.users), pelayan: w => Object.keys(w.srv), telefon: w => Object.keys(w.ext), emel: w => Object.keys(w.users), bangunan: w => Object.keys(w.users), rangkaian: w => Object.values(w.sw).flatMap(s => s.ports.map(p => s.id + '|' + p.n)) };
 function everything(S) {
   let h = '';
-  for (const v of Object.keys(V)) for (const tab of (TABS[v] || [[undefined]]).map(t => t[0])) for (const sel of [undefined].concat(ITEMS[v] && (tab === undefined || ['pc', 'srv', 'sambungan', 'peti', 'kad', 'suis'].includes(tab)) ? ITEMS[v](S.w) : [])) h += V[v](S, { tab, sel });
+  for (const v of Object.keys(V)) for (const tab of (TABS[v] || [[undefined]]).map(t => t[0])) for (const sel of [undefined].concat(ITEMS[v] && (tab === undefined || ['pc', 'srv', 'sambungan', 'peti', 'kad', 'suis', 'hubungi'].includes(tab)) ? ITEMS[v](S.w) : [])) h += V[v](S, { tab, sel });
   const at = h.search(/undefined|NaN|\[object|—/); if (at >= 0) throw Error('teks rosak: ' + h.slice(at - 80, at + 40));
   return h;
 }
