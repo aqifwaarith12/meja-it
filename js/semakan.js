@@ -220,6 +220,7 @@
     const c = S.call;
     if (c && c.state === 'dail' && --c.left <= 0) {
       if (!c.again && X().R.int(5) === 0 && !(S.noAns || []).includes(S.day + c.u)) { S.noAns = (S.noAns || []).slice(-8).concat(S.day + c.u); Object.assign(c, { state: 'gagal', end: `${nm(w, c.u)} tidak menjawab. Cuba sekali lagi sebentar lagi, atau hantar e-mel.` }); } else { c.state = 'cakap'; c.log.push({ x: `Hai, ${nm(w, c.u)} di sini.` }, { x: 'Salam, ini IT. Saya buat semakan berkala, sekejap sahaja.', me: true }); }
+      X().emit('call', c);
       X().emit('change');
     }
     S.quest.forEach(q => { const k = C[q.k]; if (q.state === 'balas' && k.done && k.done(w, q.c)) { q.note = k.next(w, q.c); finish(q); X().emit('change'); } });

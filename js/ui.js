@@ -111,6 +111,7 @@
     put($('#main'), V[ui.view](S, view()));
     put($('#ring'), S.ring ? `<div class="ringer" role="alert"><b>Telefon berdering</b><span>${esc(whoName(S, Sim.find(S.ring.id)))}</span><button type="button" class="b main" data-u="jawab">Jawab panggilan</button></div>` : '');
     put($('#swap'), `<button type="button" data-u="sisi:konsol" aria-pressed="${ui.side === 'konsol'}">Konsol</button><button type="button" data-u="sisi:tiket" aria-pressed="${ui.side === 'tiket'}">Tiket (${n})</button>`);
+    if (ui.termEnd && $('#tout')) { ui.termEnd = false; $('#tout').scrollTop = 1e6; }
     if (tut) coach(S, tut); else put($('#coach'), '');
     const c = $('#chat'), sig = ui.tid + ':' + (Sim.find(ui.tid) || { chat: [] }).chat.length; if (c && sig !== lastChat) { c.scrollTop = c.scrollHeight; lastChat = sig; }
     document.title = n ? `(${n}) Meja IT` : 'Meja IT';
@@ -136,10 +137,16 @@
   Lab.onClose = j => { leave(); j.hand = false; if (ui.screen === 'main') draw(); };
   let queued = false;
   const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } };
+  // Dalam terminal, berita sudah ditulis pada skrin itu sendiri
+  const inTerm = () => ui.screen === 'main' && ui.view === 'terminal' && ui.st.terminal && !Lab.job() && (ui.side === 'konsol' || innerWidth >= 1100);
   function toast(x, bad) { const e = document.createElement('p'); e.className = bad ? 'bad' : ''; e.textContent = x; $('#toasts').append(e); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); setTimeout(() => e.remove(), 5200); }
 
+  // Berita permainan turut ditulis ke dalam terminal, supaya pemain tidak perlu keluar dari situ
+  function termPrint(x) { const s = ui.st.terminal = ui.st.terminal || {}, o = $('#tout'), end = !o || o.scrollHeight - o.scrollTop - o.clientHeight < 40; s.out = (s.out || []).concat(x).slice(-300); if (end) ui.termEnd = true; }
   Sim.on((k, v) => {
-    if (k === 'toast') toast(v.x, v.bad); else if (k === 'ticket') { Snd.ticket(); toast(`Tiket baharu #${v.id}: ${v.subj}`); if (!Sim.find(ui.tid)) ui.tid = v.id; } else if (k === 'mail') { Snd.ticket(); toast(`Balasan daripada ${v.reply[0]}.`); } else if (k === 'quest') Snd.ok(); else if (k === 'arrive') { if (Lab.auto()) setTimeout(() => { if (ui.screen === 'main' && Sim.get().jobs.includes(v)) enter(v); }, 0); } else if (k === 'ring') Snd.ring(); else if (k === 'ringstop') Snd.stop();
+    if (ui.screen === 'main') { const n = IT.termNote(Sim.get(), k, v); if (n && ui.st.terminal) termPrint(n); }
+    const quiet = inTerm();
+    if (k === 'toast') { if (!quiet) toast(v.x, v.bad); } else if (k === 'ticket') { Snd.ticket(); if (!quiet) toast(`Tiket baharu #${v.id}: ${v.subj}`); if (!Sim.find(ui.tid)) ui.tid = v.id; } else if (k === 'mail') { Snd.ticket(); if (!quiet) toast(`Balasan daripada ${v.reply[0]}.`); } else if (k === 'quest') Snd.ok(); else if (k === 'arrive') { if (Lab.auto()) setTimeout(() => { if (ui.screen === 'main' && Sim.get().jobs.includes(v)) enter(v); }, 0); } else if (k === 'ring') Snd.ring(); else if (k === 'ringstop') Snd.stop();
     else if (k === 'close') { if (v.rating > 2) Snd.ok(); else Snd.no(); } else if (k === 'nope') Snd.no(); else if (k === 'level') toast(`Naik pangkat: ${v}.`); else if (k === 'end') { Snd.stop(); ui.screen = 'tamat'; $('#toasts').replaceChildren(); save(); window.scrollTo(0, 0); }
     later();
   });
@@ -177,23 +184,36 @@
     catat: (q, i) => Sim.record(q, i), draf: (q, i) => tell(Sim.draft(q, i)), baca: m => Sim.read(m), slot: (q, i) => Sim.choose(q, i)
   };
   document.addEventListener('click', e => {
+    const sg = e.target.closest('[data-sug]'); if (sg) return suggest(sg.dataset.sug);
     const b = e.target.closest('[data-u],[data-go],[data-tab],button[data-a]'); if (!b || b.disabled) return;
     if (b.dataset.u) { const [c, ...a] = b.dataset.u.split(':'); return cmds[c](...a); }
     if (b.dataset.go) return go(b.dataset.go);
     if (b.dataset.tab) { const [v, t] = b.dataset.tab.split(':'); Object.assign(ui.st[v] = ui.st[v] || {}, { tab: t, sel: undefined, q: '' }); $('#main').scrollTop = 0; return draw(); }
     doAct(b.dataset.a, args(b.dataset.v));
   });
-  document.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('g[data-go]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(g.dataset.go); }
-    if (e.target.id === 'tin' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); ui.hi = Math.max(0, Math.min(ui.hist.length, ui.hi + (e.key === 'ArrowUp' ? -1 : 1))); e.target.value = ui.hist[ui.hi] || ''; } });
+  // Cadangan yang lengkap terus dihantar. Yang masih perlukan sambungan dimasukkan ke dalam kotak.
+  function suggest(l) {
+    const k = l.trim(), group = !!IT.CMD[k], fill = x => { const i = $('#tin'); i.value = view().line = x; i.focus({ preventScroll: true }); draw(); };
+    if (group || k === 'help') { termRun(k); return fill(k + ' '); }   // tunjuk maklumatnya, kemudian tawarkan langkah seterusnya
+    if (IT.suggest(Sim.get(), k + ' ').length) fill(k + ' '); else termRun(k);
+  }
+  function termRun(v) {
+    const s = view(), i = $('#tin'); if (v.trim()) { ui.hist.push(v); ui.hi = ui.hist.length; } if (i) i.value = ''; s.line = '';
+    if (/^\s*(clear|cls)\s*$/i.test(v)) s.out = []; else { const at = (s.out || []).length, r = IT.term(Sim.get(), v), later = (s.out || []).splice(at); s.out = (s.out || []).concat('IT> ' + v, r === '' ? [] : r, later).slice(-300); }
+    ui.termEnd = true; if (ui.screen === 'main') draw();
+  }
+  document.addEventListener('keydown', e => { if (e.target.id === 'tin' && e.key === 'Tab' && !e.shiftKey && e.target.value.trim()) { const [l, all] = IT.complete(Sim.get(), e.target.value); if (all.length) { e.preventDefault(); e.target.value = view().line = l; draw(); } return; }
+    const g = e.target.closest && e.target.closest('g[data-go]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(g.dataset.go); }
+    if (e.target.id === 'tin' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); ui.hi = Math.max(0, Math.min(ui.hist.length, ui.hi + (e.key === 'ArrowUp' ? -1 : 1))); e.target.value = view().line = ui.hist[ui.hi] || ''; draw(); } });
   document.addEventListener('change', e => {
     const x = e.target; if (x.name === 'diff') { ui.diff = x.value; return; }
     if (x.dataset.link) { if (x.value) Sim.link(x.dataset.link, x.value); x.value = ''; return; }
     if (x.nodeName === 'SELECT' && x.dataset.a) { const v = args(x.dataset.v).concat(x.value); x.blur(); doAct(x.dataset.a, v); }
   });
-  document.addEventListener('input', e => { if (e.target.dataset.q) { ui.st[e.target.dataset.q].q = e.target.value; draw(); } });
+  document.addEventListener('input', e => { if (e.target.id === 'tin') { view().line = e.target.value; return draw(); } if (e.target.dataset.q) { ui.st[e.target.dataset.q].q = e.target.value; draw(); } });
   document.addEventListener('submit', e => {
     e.preventDefault(); const f = e.target, i = f.elements.v, v = i.value;
-    if (f.dataset.term) { const s = view(); if (v.trim()) { ui.hist.push(v); ui.hi = ui.hist.length; } if (v.trim() === 'clear') s.out = []; else s.out = (s.out || []).concat('IT> ' + v, IT.term(Sim.get(), v)).slice(-300); i.value = ''; draw(); const o = $('#tout'); o.scrollTop = o.scrollHeight; return; }
+    if (f.dataset.term) return termRun(v);
     i.blur(); doAct(f.dataset.a, args(f.dataset.v).concat(v));
   });
   window.addEventListener('pagehide', () => { if (ui.screen === 'main') save(); });

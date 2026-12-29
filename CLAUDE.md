@@ -6,6 +6,7 @@ Balas pengguna dalam Bahasa Melayu.
 - Game tentang orang IT yang menerima tiket masalah di sebuah syarikat dan perlu menyelesaikannya.
 - Merangkumi semua kerja IT: internet, server, storan awam/awan syarikat, telefon syarikat dan lain-lain.
 - Orang IT boleh menghantar e-mel dan menelefon untuk semakan, sebagai quest harian dan semakan berkala.
+- Terminal boleh membuat semua kerja, termasuk sandaran.
 - Diletakkan di GitHub (akaun `aqifwaarith12`).
 - Projek disambung dalam VS Code.
 
@@ -19,7 +20,7 @@ Boleh dimainkan dari mula hingga tamat, dengan tutorial dan bengkel 3D. Repo: `a
 | `js/tickets.js` | 100 jenis tiket (`IT.TPL`). |
 | `js/sim.js` | Jam, jadual tiket, SLA, kerja, markah, tamat hari, hari seterusnya. |
 | `js/semakan.js` | Semakan berkala ala quest (`IT.CHK`, `IT.Rutin`): ronda, telefon dan e-mel keluar, masalah tersorok (`S.lat`), balasan (`S.due`), rekod berturut-turut. |
-| `js/term.js` | Arahan terminal. |
+| `js/term.js` | Terminal: semua tindakan permainan melalui arahan (`IT.CMD`, `IT.CMD1`), bantuan, cadangan dan Tab. |
 | `js/views.js`, `js/scene.js` | Panel konsol dan lukisan pejabat. Fungsi tulen yang memulangkan HTML. |
 | `js/tutorial.js` | Langkah hari latihan. Tutorial tidak pernah menulis ke simpanan sebenar. |
 | `js/lukisan.js` | `IT.Lukis`: pelukis pelekat, skrin dan label (kanvas) untuk model 3D. |
@@ -45,6 +46,9 @@ Dalam `js/semakan.js`: `add(id, cara, kekerapan, on, {...})`. `on(hari, minggu)`
 - Masalah tersorok dipilih daripada `LATENT`, iaitu tiket biasa yang rosaknya hanya terasa oleh seorang pengguna.
 - Soalan dalam panggilan mesti kekal di tempatnya, supaya soalan perangkap tidak tertekan tanpa sengaja.
 
+## Menambah tindakan baharu
+Setiap tindakan dalam `IT.ACT` mesti ada arahan terminal. Tambah satu baris dalam jadual `G` di `js/term.js`: `'nama alias': ['tindakan', 'penerangan', jenis nilai, { cur, to }]`. Bantuan, cadangan dan Tab dibaca daripada jadual itu. `tests/terminal.js` gagal jika ada tindakan tanpa arahan.
+
 ## Menambah kerja 3D
 Dalam `js/kerja.js`: `K3['nama.tindakan'] = (w, ...hujah) => ({ scene, steps })`. Nama mesti sama dengan tindakan dalam `IT.ACT`.
 - `scene.parts`: `part(id, nama, [x, y, z], bentuk, pilihan)`. Nama kosong bermaksud hiasan yang tidak boleh ditekan. Guna pembantu `K S B W O L E U H X`.
@@ -56,6 +60,7 @@ Dalam `js/kerja.js`: `K3['nama.tindakan'] = (w, ...hujah) => ({ scene, steps })`
 - `node tests/solve.js`: setiap tiket dijana 40 kali, mesti rosak dahulu dan mesti boleh diselesaikan. Kemudian bot bermain 12 hari pada tiga kesukaran. Hujah `tiket`, `santai`, `biasa` atau `sibuk` menjalankan satu bahagian sahaja, jadi empat bahagian boleh berjalan serentak.
 - `node tests/views.js`: setiap langkah penyelesaian mesti ada butang, pilihan atau borang dalam antara muka.
 - `node tests/semakan.js`: 720 hari semakan disiapkan melalui butang sebenar, kesilapan direkodkan, dan simpanan lama masih boleh disambung.
+- `node tests/terminal.js`: setiap jenis tiket, 20 hari semakan dan tamat syif diselesaikan dengan menaip sahaja.
 - `node tests/kerja.js`: setiap kerja 3D mesti ada bahagian, sudut, bahan dan pelekat yang wujud.
 
 ## Peraturan

@@ -12,6 +12,21 @@ Tekan **Tutorial** di skrin mula untuk hari latihan ringkas. Semasa bermain, **P
 
 Setiap hari ada senarai semakan ala quest: ronda sistem, telefon pengguna dan e-mel kepada kakitangan atau pembekal. Masalah kecil yang ditemui awal memberi masa lebih panjang dan mata bonus. Yang terlepas masuk sebagai tiket pada waktu petang. Siapkan semua semakan setiap hari untuk rekod berturut-turut.
 
+## Terminal
+
+Semua kerja boleh dibuat dengan menaip dalam **Terminal**. Susunannya `kumpulan sasaran tindakan`, contohnya:
+
+```
+tiket 1041 tanya semua
+pc PC-006 periksa
+port PC-006 vlan 10
+sandaran semua
+telefon hafiz
+tiket 1041 selesai
+```
+
+Taip `help` untuk senarai penuh atau `help sandaran` untuk satu kumpulan. Tekan Tab untuk melengkapkan arahan.
+
 ## Bengkel 3D
 
 Kerja fizikal dibuat dengan tangan dalam bengkel 3D: buka PC dan tukar RAM, cari kertas tersangkut, tukar cakera pelayan, sambung lapan wayar soket dinding dan banyak lagi. Seret untuk memusing, tekan bahagian untuk bekerja, tahan untuk langkah yang bertanda. Setiap bahagian juga ada sebagai butang biasa, jadi papan kekunci sahaja sudah cukup.
@@ -35,6 +50,7 @@ Ada 100 jenis tiket. Simptom yang sama boleh datang daripada punca berbeza, jadi
 node tests/solve.js
 node tests/views.js
 node tests/semakan.js
+node tests/terminal.js
 node tests/kerja.js
 ```
 
